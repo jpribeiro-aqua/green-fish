@@ -15622,7 +15622,7 @@ async function aoOferta(m){let P=R.peers.get(m.from);if(!P||P.saiu||P.pc.connect
     const an=await P.pc.createAnswer();await P.pc.setLocalDescription(an);envia({t:"answer",to:m.from,sdp:P.pc.localDescription.toJSON?P.pc.localDescription.toJSON():{type:an.type,sdp:an.sdp},nome:R.me.nome,st:meuSt()});
     for(const c of P.cand.splice(0))T(()=>P.pc.addIceCandidate(c))}catch(e){}tile(m.from)}
 async function aoResposta(m){const P=R.peers.get(m.from);if(!P)return;if(m.st)P.st=m.st;P.nome=m.nome||P.nome;try{await P.pc.setRemoteDescription(m.sdp);for(const c of P.cand.splice(0))T(()=>P.pc.addIceCandidate(c))}catch(e){}tile(m.from)}
-function sai(id,motivo){const P=R&&R.peers.get(id);if(!P||P.saiu)return;P.saiu=true;T(()=>P.pc.close());R.peers.delete(id);if(R.an)R.an.delete(id);const t=R.tiles.get(id);if(t){t.remove();R.tiles.delete(id)}
+function sai(id,motivo){const P=R&&R.peers.get(id);if(!P||P.saiu)return;P.saiu=true;T(()=>P.pc.close());R.peers.delete(id);if(R.an){const _x=R.an.get(id);if(_x&&_x.cl)_x.cl.forEach(t=>{try{t.stop()}catch(e){}});R.an.delete(id)}const t=R.tiles.get(id);if(t){t.remove();R.tiles.delete(id)}
   ata(`${P.nome} saiu${motivo?" ("+motivo+")":""}`);nota(`${P.nome} saiu${motivo?" · "+motivo:""}`);if(R.pin===id)R.pin=null;layout();desenhaEstado()}
 
 /* ---------- mensagens da sala ---------- */
@@ -15725,7 +15725,7 @@ function desenhaEstado(){if(!R)return;const o=ov();if(!o)return;if(!R.dentro){de
 
 /* ---------- quem está falando ---------- */
 function medidor(id,stream){if(!R)return;try{R.ac=R.ac||new (window.AudioContext||window.webkitAudioContext)();if(R.ac.state==="suspended")R.ac.resume().catch(()=>{});R.an=R.an||new Map();
-    const src=R.ac.createMediaStreamSource(stream),an=R.ac.createAnalyser();an.fftSize=512;src.connect(an);R.an.set(id,{an,buf:new Uint8Array(an.fftSize)});
+    const _old=R.an.get(id);if(_old&&_old.cl)_old.cl.forEach(t=>{try{t.stop()}catch(e){}});const _ca=(stream.getAudioTracks?stream.getAudioTracks():[]).map(t=>{try{return t.clone()}catch(e){return t}}),_ms=_ca.length?new MediaStream(_ca):stream,src=R.ac.createMediaStreamSource(_ms),an=R.ac.createAnalyser();an.fftSize=512;src.connect(an);R.an.set(id,{an,buf:new Uint8Array(an.fftSize),cl:_ca});
     if(!R.vu)R.vu=setInterval(()=>{if(!R)return;let best=null,bv=0;R.an.forEach((x,k)=>{x.an.getByteTimeDomainData(x.buf);let s=0;for(const b of x.buf){const d=(b-128)/128;s+=d*d}const v=Math.sqrt(s/x.buf.length);
         const t=R.tiles&&R.tiles.get(k);if(t)t.classList.toggle("tf-fala",v>0.04);if(k===R.me.id){const m=ov()&&ov().querySelector(".tf-vu i");if(m)m.style.width=Math.min(100,v*400)+"%"}if(v>bv&&v>0.04){bv=v;best=k}});
       if(best&&best!==R.fala){R.fala=best;if(R.layout==="destaque"&&!R.pin)layout()}},180)}catch(e){}}
