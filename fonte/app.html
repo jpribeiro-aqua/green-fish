@@ -15543,30 +15543,70 @@ function testaTurn(t){return new Promise(res=>{let pc;try{pc=new RTCPeerConnecti
 setTimeout(()=>T(()=>carregaTurn(true)),4000);setInterval(()=>T(()=>carregaTurn()),30*6e4);
 
 /* ---------- fundo: desfoque e imagem com a segmentação de pessoa (MediaPipe) ---------- */
-const FUNDOS=[["","🚫 Sem efeito"],["blur1","🌫 Desfocar leve"],["blur2","🌫 Desfocar forte"],["viveiro","🐟 Viveiro"],["marca","💚 Green Fish"],["escritorio","🏢 Escritório"],["foto","🖼 Sua imagem"]];
+const FUNDOS=[["","🚫 Sem efeito"],["blur1","🌫 Desfocar leve"],["blur2","🌫 Desfocar forte"],["escritorio","🏢 Escritório"],["sala","💼 Sala de reunião"],["home","🏠 Home office"],["estante","📚 Estante"],["verde","🌿 Parede verde"],["studio","🎬 Estúdio"],["viveiro","🐟 Viveiro"],["marca","💚 Green Fish"],["foto","🖼 Sua imagem"]];
 let SEG=null,SEGp=null;
 async function segmentador(){if(SEG)return SEG;if(window.TF_SEG)return SEG=window.TF_SEG;if(!SEGp)SEGp=(async()=>{const v=await import(MP+"/vision_bundle.mjs");const fs=await v.FilesetResolver.forVisionTasks(MP+"/wasm");
     return v.ImageSegmenter.createFromOptions(fs,{baseOptions:{modelAssetPath:MODELO,delegate:"GPU"},runningMode:"VIDEO",outputCategoryMask:false,outputConfidenceMasks:true})})();
   try{SEG=await SEGp}catch(e){SEGp=null;throw e}return SEG}
 function fundoImg(k){const c=document.createElement("canvas");c.width=1280;c.height=720;const x=c.getContext("2d");
   if(k==="foto"&&C.img){const im=new Image();im.src=C.img;return im}
-  if(k==="viveiro"){let g=x.createLinearGradient(0,0,0,720);g.addColorStop(0,"#9bd3f2");g.addColorStop(.45,"#d9f0fb");g.addColorStop(.46,"#2f8f83");g.addColorStop(1,"#155e63");x.fillStyle=g;x.fillRect(0,0,1280,720);
+  const W=1280,H=720;
+  const lin=(st,x0,y0,x1,y1)=>{const g=x.createLinearGradient(x0,y0,x1,y1);st.forEach(s=>g.addColorStop(s[0],s[1]));return g};
+  const fill=g=>{x.fillStyle=g;x.fillRect(0,0,W,H)};
+  const blob=(cx,cy,r,col,bl)=>{x.save();x.filter="blur("+(bl==null?42:bl)+"px)";x.fillStyle=col;x.beginPath();x.ellipse(cx,cy,r,r*.82,0,0,7);x.fill();x.restore()};
+  const box=(X,Y,w,h,col,bl)=>{x.save();x.filter="blur("+(bl==null?26:bl)+"px)";x.fillStyle=col;x.fillRect(X,Y,w,h);x.restore()};
+  const vign=(a)=>{const g=x.createRadialGradient(W*.5,H*.42,220,W*.5,H*.52,820);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(1,"rgba(0,0,0,"+(a==null?.24:a)+")");x.fillStyle=g;x.fillRect(0,0,W,H)};
+  const luz=(cx,cy,r,col)=>{const g=x.createRadialGradient(cx,cy,0,cx,cy,r);g.addColorStop(0,col);g.addColorStop(1,"rgba(0,0,0,0)");x.fillStyle=g;x.fillRect(0,0,W,H)};
+  const bokeh=(n,col,ymax)=>{let sd=97;const rnd=()=>{sd=(sd*9301+49297)%233280;return sd/233280};for(let i=0;i<n;i++){blob(rnd()*W,rnd()*(ymax||H*.7),18+rnd()*46,col,24)}};
+  if(k==="viveiro"){let g=x.createLinearGradient(0,0,0,720);g.addColorStop(0,"#9bd3f2");g.addColorStop(.45,"#d9f0fb");g.addColorStop(.46,"#2f8f83");g.addColorStop(1,"#155e63");fill(g);
     x.fillStyle="#fff7c2";x.beginPath();x.arc(1050,120,60,0,7);x.fill();x.fillStyle="#3f7d3a";for(let i=0;i<1280;i+=40){x.beginPath();x.ellipse(i,330,46,22,0,0,7);x.fill()}
-    x.strokeStyle="rgba(255,255,255,.35)";x.lineWidth=3;for(let y=380;y<720;y+=46){x.beginPath();for(let i=0;i<=1280;i+=20)x.lineTo(i,y+Math.sin(i/60+y)*6);x.stroke()}}
-  else if(k==="marca"){let g=x.createLinearGradient(0,0,1280,720);g.addColorStop(0,"#064e3b");g.addColorStop(1,"#10b981");x.fillStyle=g;x.fillRect(0,0,1280,720);
-    x.fillStyle="rgba(255,255,255,.12)";x.font="bold 150px system-ui,sans-serif";x.textAlign="center";x.fillText("🐟 Green Fish",640,420)}
-  else{let g=x.createLinearGradient(0,0,0,720);g.addColorStop(0,"#eef2f0");g.addColorStop(1,"#c8d6cf");x.fillStyle=g;x.fillRect(0,0,1280,720);
-    x.fillStyle="#b9c9c1";x.fillRect(0,470,1280,250);x.fillStyle="#e7efe9";for(let i=80;i<1280;i+=300){x.fillRect(i,90,190,260)}x.fillStyle="#7aa37f";x.beginPath();x.ellipse(1150,420,60,110,0,0,7);x.fill()}
+    x.strokeStyle="rgba(255,255,255,.35)";x.lineWidth=3;for(let y=380;y<720;y+=46){x.beginPath();for(let i=0;i<=1280;i+=20)x.lineTo(i,y+Math.sin(i/60+y)*6);x.stroke()}vign(.18);return c}
+  if(k==="marca"){let g=x.createLinearGradient(0,0,1280,720);g.addColorStop(0,"#064e3b");g.addColorStop(1,"#10b981");fill(g);
+    bokeh(10,"rgba(255,255,255,.08)");x.fillStyle="rgba(255,255,255,.12)";x.font="bold 150px system-ui,sans-serif";x.textAlign="center";x.fillText("🐟 Green Fish",640,420);vign(.22);return c}
+  if(k==="sala"){fill(lin([[0,"#e9edf1"],[.55,"#dfe5ea"],[1,"#c3cdd6"]],0,0,0,H));
+    box(-80,70,420,520,"rgba(214,228,240,.95)",46); // janela/luz à esquerda
+    box(150,120,980,46,"rgba(255,255,255,.5)",14); box(150,250,980,36,"rgba(255,255,255,.35)",16); // trilhos de teto
+    box(820,210,360,250,"rgba(255,255,255,.85)",10); x.save();x.filter="blur(3px)";x.strokeStyle="rgba(120,140,160,.4)";x.lineWidth=4;x.strokeRect(824,214,352,242);x.restore(); // tela/quadro
+    box(80,560,1120,200,"rgba(90,105,120,.5)",30); // mesa
+    bokeh(5,"rgba(255,255,255,.22)",H*.5); luz(300,180,520,"rgba(255,255,255,.5)"); vign(.2); return c}
+  if(k==="estante"){fill(lin([[0,"#6b4f35"],[1,"#4b3824"]],0,0,0,H));
+    for(let r=0;r<4;r++){const Y=120+r*150; box(60,Y+96,1160,30,"rgba(40,28,16,.9)",6); // prateleiras
+      const cols=["#9c3b3b","#2f6f8f","#7a8f3a","#c08a2e","#55407a","#3a7a5f","#b5633a"];let xx=90;
+      while(xx<1180){const w=26+((r*37+xx)%5)*9,h=70+((xx*13+r)%5)*18; x.save();x.filter="blur(1.5px)";x.fillStyle=cols[(xx+r)%cols.length];x.fillRect(xx,Y+96-h,w,h);x.restore();xx+=w+6}}
+    box(980,120,230,460,"rgba(60,45,30,.35)",40); luz(360,200,520,"rgba(255,235,200,.35)"); vign(.26); return c}
+  if(k==="home"){fill(lin([[0,"#f1e3d2"],[1,"#d8c3a8"]],0,0,0,H));
+    box(-70,90,360,560,"rgba(255,246,228,.85)",50); // janela quente
+    blob(150,180,130,"rgba(255,244,214,.8)",60);
+    box(880,150,300,60,"rgba(120,92,60,.5)",10); box(880,330,300,60,"rgba(120,92,60,.5)",10); // prateleira
+    blob(1110,150,46,"rgba(80,140,90,.7)",26); blob(960,150,30,"rgba(170,120,70,.6)",22); // planta/livros
+    x.save();x.filter="blur(2px)";x.fillStyle="rgba(255,255,255,.75)";x.fillRect(560,170,210,160);x.fillStyle="rgba(190,170,150,.6)";x.fillRect(578,188,174,124);x.restore(); // quadro
+    blob(1180,470,90,"rgba(255,214,150,.5)",60); // abajur
+    bokeh(5,"rgba(255,236,200,.28)",H*.55); vign(.24); return c}
+  if(k==="verde"){fill(lin([[0,"#bfe6c2"],[.5,"#8fd29a"],[1,"#3f8f54"]],0,0,0,H));
+    let sd=11;const rnd=()=>{sd=(sd*9301+49297)%233280;return sd/233280};
+    for(let i=0;i<120;i++){const cx=rnd()*W,cy=rnd()*H,r=24+rnd()*60,tn=40+rnd()*70;x.save();x.filter="blur(6px)";x.fillStyle="rgba(30,"+tn+",40,"+(.25+rnd()*.4)+")";x.beginPath();x.ellipse(cx,cy,r,r*.55,rnd()*3,0,7);x.fill();x.restore()}
+    luz(900,120,620,"rgba(255,255,220,.35)"); vign(.2); return c}
+  if(k==="studio"){const g=x.createRadialGradient(W*.5,H*.32,60,W*.5,H*.5,860);g.addColorStop(0,"#5b6b7a");g.addColorStop(.55,"#3c4a57");g.addColorStop(1,"#232c35");x.fillStyle=g;x.fillRect(0,0,W,H);
+    luz(W*.5,H*.28,560,"rgba(140,170,200,.5)"); bokeh(7,"rgba(180,205,230,.14)"); vign(.3); return c}
+  // escritorio (padrão): escritório moderno e claro
+  fill(lin([[0,"#f2ece1"],[.6,"#e7ddcd"],[1,"#d3c4ad"]],0,0,0,H));
+  box(-70,60,380,580,"rgba(255,250,236,.92)",52); // janela com luz
+  blob(130,170,140,"rgba(255,251,232,.85)",64);
+  box(900,130,330,66,"rgba(120,96,64,.5)",10); box(900,320,330,66,"rgba(120,96,64,.5)",10); // prateleira
+  blob(1150,130,46,"rgba(70,140,90,.7)",26); blob(1000,130,30,"rgba(160,110,60,.6)",22); // planta/livros
+  x.save();x.filter="blur(2px)";x.fillStyle="rgba(255,255,255,.8)";x.fillRect(560,160,210,160);x.fillStyle="rgba(160,180,200,.55)";x.fillRect(578,178,174,124);x.restore(); // quadro
+  box(60,580,1160,180,"rgba(110,120,110,.4)",34); // mesa
+  bokeh(6,"rgba(255,246,222,.26)",H*.55); luz(240,190,540,"rgba(255,250,235,.5)"); vign(.22);
   return c}
 function efeito(trk,modo){const v=document.createElement("video");v.muted=true;v.playsInline=true;v.srcObject=new MediaStream([trk]);v.play().catch(()=>{});
-  const s=trk.getSettings?trk.getSettings():{},W=640,H=Math.round(640*((s.height||360)/(s.width||640)))||360,SW=256,SH=Math.round(SW*H/W);
+  const s=trk.getSettings?trk.getSettings():{},W=854,H=Math.round(854*((s.height||360)/(s.width||640)))||480,SW=256,SH=Math.round(SW*H/W);
   const mk=(w,h)=>{const c=document.createElement("canvas");c.width=w;c.height=h;return c},out=mk(W,H),sm=mk(SW,SH),ms=mk(SW,SH),tmp=mk(W,H),bl=modo==="blur2"?mk(28,Math.round(28*H/W)):mk(80,Math.round(80*H/W));
   const o=out.getContext("2d"),sx=sm.getContext("2d",{willReadFrequently:true}),mx=ms.getContext("2d"),tx=tmp.getContext("2d"),bx=bl.getContext("2d"),img=modo.startsWith("blur")?null:fundoImg(modo);let ts=0,vivo=true,tem=false;
   const capa=(ctx,im,w,h)=>{const iw=im.naturalWidth||im.width,ih=im.naturalHeight||im.height;if(!iw||!ih)return;const r=Math.max(w/iw,h/ih),dw=iw*r,dh=ih*r;ctx.drawImage(im,(w-dw)/2,(h-dh)/2,dw,dh)};
   const passo=()=>{if(!vivo||v.readyState<2)return;sx.drawImage(v,0,0,SW,SH);
     try{SEG.segmentForVideo(sm,ts=Math.max(ts+1,performance.now()),r=>{const m=r&&r.confidenceMasks&&r.confidenceMasks[0];if(!m)return;const a=m.getAsFloat32Array(),id=mx.createImageData(m.width||SW,m.height||SH);for(let i=0;i<a.length;i++){id.data[i*4+3]=Math.min(255,Math.max(0,(a[i]-.25)*1.6*255))}if(ms.width!==id.width){ms.width=id.width;ms.height=id.height}mx.putImageData(id,0,0);tem=true;T(()=>m.close())})}catch(e){}
     if(img){o.fillStyle="#123";o.fillRect(0,0,W,H);capa(o,img,W,H)}else{bx.drawImage(v,0,0,bl.width,bl.height);o.imageSmoothingEnabled=true;o.imageSmoothingQuality="high";o.drawImage(bl,0,0,W,H)}
-    if(tem){tx.globalCompositeOperation="copy";tx.drawImage(v,0,0,W,H);tx.globalCompositeOperation="destination-in";tx.drawImage(ms,0,0,W,H);tx.globalCompositeOperation="source-over";o.drawImage(tmp,0,0)}else o.drawImage(v,0,0,W,H)};
+    if(tem){tx.globalCompositeOperation="copy";tx.imageSmoothingQuality="high";tx.drawImage(v,0,0,W,H);tx.globalCompositeOperation="destination-in";tx.filter="blur(3px)";tx.drawImage(ms,0,0,W,H);tx.filter="none";tx.globalCompositeOperation="source-over";o.drawImage(tmp,0,0)}else o.drawImage(v,0,0,W,H)};
   const iv=setInterval(passo,1000/20),st=out.captureStream(20),t=st.getVideoTracks()[0];
   return {track:t,parar:()=>{vivo=false;clearInterval(iv);T(()=>t.stop());v.srcObject=null}}}
 
