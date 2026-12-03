@@ -1,7 +1,7 @@
 {
-  "name": "AugreenPescado",
-  "short_name": "AugreenPescado",
-  "description": "AugreenPescado: sistema RAS multitanques, monitoramento AquaNictemeral, biomassa, arraçoamento e viabilidade.",
+  "name": "GreenPescado",
+  "short_name": "GreenPescado",
+  "description": "GreenPescado: sistema RAS multitanques, monitoramento AquaNictemeral, biomassa, arraçoamento e viabilidade.",
   "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",
