@@ -1992,6 +1992,82 @@ function gfExpand(t,g,p,rit,mort){
   }
   return out;
 }
+/* v391: lógica do assistente "Pergunte ao AuFish" — roda DENTRO do IIFE principal,
+   exposta em window.gfAsk. Responde a partir das contas que o app já faz. */
+function gfModels(){
+  try{
+    if(!dashState||!dashState.ok) return null;
+    const bp=bioParams(),{p,groups}=dashState;
+    return tanks.map((t,i)=>groups[i]?lotModel(t,{...groups[i]},p,bp.rit,bp.mort):null)
+      .filter(Boolean).map(m=>({...m,nome:label(m.t)}));
+  }catch(e){return null;}
+}
+function gfAskMem(){try{return JSON.parse(localStorage.getItem(KEY+"-ask-mem")||"{}");}catch(e){return {};}}
+function gfAskSave(m){try{localStorage.setItem(KEY+"-ask-mem",JSON.stringify(m));}catch(e){}}
+function gfResp(q){
+  try{
+    const now=Date.now();
+    const norm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+    const t=norm(q);
+    const ms=gfModels();
+    if(!ms||!ms.length) return "Ainda não há grupos válidos. Cadastre os tanques na Calculadora e preencha o povoamento na aba Biomassa.";
+    let grupo=null;
+    for(const m of ms){ if(m.nome && t.indexOf(norm(m.nome))>=0){ grupo=m; break; } }
+    const mem=gfAskMem();
+    const on=ms.filter(m=>m.ok && m.at(now).on);
+    const base=grupo?[grupo]:on;
+    const S=(arr,f)=>arr.reduce((a,m)=>a+(f(m)||0),0);
+    const bioT=S(base,m=>m.at(now).bio), nT=S(base,m=>m.at(now).n),
+          gainT=S(base,m=>m.at(now).gain), feedT=S(base,m=>m.at(now).feed),
+          capT=S(base,m=>m.cap);
+    const pm=nT>0?bioT/nT*1000:0;
+    const quem=grupo?grupo.nome:(on.length?"No total":"Nenhum grupo em cultivo");
+    const lembra=()=>{ if(grupo){ mem.lastGroup=grupo.nome; mem.lastAt=now; gfAskSave(mem); } };
+    if(/\b(agua|temperat|oxig|od|qualidade)\b/.test(t)){
+      let A=null; try{A=bxAgua();}catch(e){}
+      if(!A) return "Ainda não há leituras de água. Faça leituras no AquaNictemeral e eu analiso temperatura e oxigênio.";
+      return "Água: temperatura média "+(A.tm!=null?n(A.tm,1)+" °C":"—")+(A.od?" · menor OD "+n(A.od.odMin,1)+" mg/L":"")+(A.crit?" · ⚠️ "+A.crit+" leitura(s) crítica(s)":" · sem leituras críticas")+".";
+    }
+    if(/despesc|abate|colher|colheita/.test(t)){
+      const prox=ms.filter(m=>m.ok&&m.harvest>now).sort((a,b)=>a.harvest-b.harvest);
+      if(/qual|mais perto|primeiro|proxim/.test(t)){
+        return prox.length? "O "+prox[0].nome+" é o próximo: despesca prevista em "+fmtD(prox[0].harvest)+"." : "Nenhum grupo com despesca prevista.";
+      }
+      if(grupo){ lembra(); return grupo.harvest>now ? grupo.nome+": despesca prevista em "+fmtD(grupo.harvest)+"." : grupo.nome+": já passou do ponto de despesca previsto."; }
+      return prox.length? "Próxima despesca: "+prox[0].nome+" em "+fmtD(prox[0].harvest)+"." : "Nenhuma despesca prevista no momento.";
+    }
+    if(/capac|ocupa|folga|estour|lotou|cheio|densidade/.test(t)){
+      const over=ms.filter(m=>m.ok&&m.cap>0&&m.at(now).bio>=m.cap);
+      const occ=capT>0?bioT/capT*100:0, folga=Math.max(0,capT-bioT);
+      if(over.length && !grupo) return "⚠️ "+over.length+" grupo(s) no limite da capacidade: "+over.map(m=>m.nome).join(", ")+". Ocupação total "+n(occ,1)+"%, folga "+n(folga,0)+" kg.";
+      lembra();
+      return quem+": ocupação "+n(occ,1)+"% · folga "+n(folga,0)+" kg (capacidade "+n(capT,0)+" kg).";
+    }
+    if(/rac|alimenta|arrac/.test(t)){
+      lembra();
+      return quem+": "+n(feedT,1)+" kg de ração hoje"+(grupo?"":" ("+on.length+" grupo(s) em cultivo)")+".";
+    }
+    if(/cresc|ganho|por dia|kg\/dia|g\/s/.test(t)){
+      lembra();
+      return quem+": crescendo "+n(gainT,1)+" kg por dia ("+n(gainT/86400*1000,2)+" g/s), peso médio "+n(pm,0)+" g.";
+    }
+    if(/peso med|peso medio|quantos anima|numero de anima|animais/.test(t)){
+      lembra();
+      return quem+": peso médio "+n(pm,1)+" g · "+f0(nT)+" animais · "+n(bioT,0)+" kg.";
+    }
+    if(/biomassa|quanto.*(kg|peix|camar)|quanto tem|total/.test(t)){
+      lembra();
+      return quem+": "+n(bioT,0)+" kg de biomassa agora"+(nT>0?" · "+f0(nT)+" animais · peso médio "+n(pm,0)+" g":"")+".";
+    }
+    if(/^(oi|ola|bom dia|boa tarde|boa noite|ajuda|help|menu)/.test(t)){
+      return "Oi! Eu respondo sobre o seu cultivo. Pergunte, por exemplo: \"quanto de ração hoje?\", \"quando despesco o Grupo A?\", \"algum tanque estourou a capacidade?\" ou \"qual a biomassa agora?\".";
+    }
+    return "Posso responder sobre biomassa, peso médio e animais, crescimento, ração do dia, despesca/abate, capacidade/ocupação e qualidade da água. Ex.: \"quanto de ração hoje no Grupo A?\" ou \"quando despesco?\".";
+  }catch(e){ return "Tive um problema ao calcular isso agora. Tente reformular, ou me diga o grupo (ex.: \"biomassa do Grupo A\")."; }
+}
+window.gfAsk=gfResp;
+window.gfAskMemGet=gfAskMem;
+
 
 /* ---------- Arraçoamento: tabela por fase e tamanho ---------- */
 // ate = peso médio (g) em que a fase termina; pbs = proteínas recomendadas; pv = faixa de % da biomassa/dia; pvd = valor padrão;
@@ -19294,6 +19370,52 @@ async function busca(){const C=window.RAS_CONFIG||{};if(!C.supabaseUrl||!C.supab
 setTimeout(busca,300);
 })();
 </script>
+<script>
+/* v391: UI do assistente "Pergunte ao AuFish" — botão flutuante + painel de chat.
+   Usa window.gfAsk (a lógica roda dentro do app). Módulo independente. */
+(function(){
+  if(window.__gfAskUI) return; window.__gfAskUI=1;
+  function el(tag,cls,html){const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e;}
+  const st=document.createElement("style");
+  st.textContent=
+  "#gfask-fab{position:fixed;right:16px;bottom:16px;z-index:9998;background:linear-gradient(135deg,#0b7a56,#1fc98a);color:#fff;border:none;border-radius:28px;height:52px;padding:0 18px;font:600 15px system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer;display:flex;align-items:center;gap:8px}"+
+  "#gfask-fab:active{transform:scale(.97)}"+
+  "#gfask-panel{position:fixed;right:16px;bottom:16px;z-index:9999;width:min(380px,calc(100vw - 32px));height:min(560px,calc(100vh - 32px));background:#0e3b2e;color:#eafff5;border:1px solid rgba(255,255,255,.12);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.4);display:none;flex-direction:column;overflow:hidden}"+
+  "#gfask-panel.on{display:flex}"+
+  "#gfask-head{background:linear-gradient(135deg,#0b7a56,#1fc98a);color:#fff;padding:12px 14px;font:700 15px system-ui,sans-serif;display:flex;align-items:center;justify-content:space-between}"+
+  "#gfask-head button{background:transparent;border:none;color:#fff;font-size:22px;cursor:pointer;line-height:1}"+
+  "#gfask-msgs{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;background:rgba(0,0,0,.14)}"+
+  ".gfask-b{max-width:85%;padding:9px 12px;border-radius:14px;font:14px/1.45 system-ui,sans-serif;white-space:pre-wrap;word-wrap:break-word}"+
+  ".gfask-u{align-self:flex-end;background:#1fc98a;color:#07281e;border-bottom-right-radius:4px}"+
+  ".gfask-a{align-self:flex-start;background:rgba(255,255,255,.1);border-bottom-left-radius:4px}"+
+  "#gfask-form{display:flex;gap:6px;padding:10px;border-top:1px solid rgba(255,255,255,.1)}"+
+  "#gfask-in{flex:1;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:12px;color:inherit;padding:9px 11px;font:14px system-ui,sans-serif;outline:none}"+
+  "#gfask-send{background:#1fc98a;color:#07281e;border:none;border-radius:12px;padding:0 14px;font:600 16px system-ui,sans-serif;cursor:pointer}"+
+  ".gfask-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}"+
+  ".gfask-chip{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);color:inherit;border-radius:14px;padding:5px 10px;font:12px system-ui,sans-serif;cursor:pointer}";
+  document.head.appendChild(st);
+  const fab=el("button",null,"🐟 Pergunte"); fab.id="gfask-fab";
+  const panel=el("div"); panel.id="gfask-panel";
+  const head=el("div",null,"🐟 Pergunte ao AuFish <button id='gfask-x' aria-label='Fechar'>×</button>"); head.id="gfask-head";
+  const msgs=el("div"); msgs.id="gfask-msgs";
+  const form=el("form"); form.id="gfask-form";
+  form.innerHTML="<input id='gfask-in' placeholder='Pergunte sobre o cultivo…' autocomplete='off'><button id='gfask-send' type='submit'>➤</button>";
+  panel.appendChild(head); panel.appendChild(msgs); panel.appendChild(form);
+  document.body.appendChild(fab); document.body.appendChild(panel);
+  function add(txt,who){const b=el("div","gfask-b "+(who==="u"?"gfask-u":"gfask-a"),null);b.textContent=txt;msgs.appendChild(b);msgs.scrollTop=msgs.scrollHeight;return b;}
+  function ask(q){ add(q,"u"); const a=(typeof window.gfAsk==="function")?window.gfAsk(q):"O app ainda está carregando. Tente de novo em instantes."; setTimeout(function(){add(a,"a");},120); }
+  const w=add("Oi! Sou o assistente do AuFish. Respondo sobre o seu cultivo em tempo real. Toque numa sugestão ou escreva sua pergunta:","a");
+  const chips=el("div","gfask-chips",null);
+  ["Qual a biomassa agora?","Quanto de ração hoje?","Quando despesco?","Algum tanque estourou?","Como está a água?"].forEach(function(c){var b=el("button","gfask-chip",null);b.type="button";b.textContent=c;b.onclick=function(){ask(c);};chips.appendChild(b);});
+  w.appendChild(chips);
+  function open(){panel.classList.add("on");fab.style.display="none";setTimeout(function(){var i=document.getElementById("gfask-in");if(i)i.focus();},80);}
+  function close(){panel.classList.remove("on");fab.style.display="flex";}
+  fab.onclick=open;
+  panel.addEventListener("click",function(e){if(e.target&&e.target.id==="gfask-x")close();});
+  form.addEventListener("submit",function(e){e.preventDefault();var i=document.getElementById("gfask-in");var q=(i.value||"").trim();if(!q)return;i.value="";ask(q);});
+})();
+</script>
+
 <script>
 /* ===================== v325: 🎯 Despesca em foco — um quadro só com os dados de UMA propriedade em despesca,
    do aceite do aviso da Biomassa até o fim (captura, transporte, chegada, conferência, matéria-prima, produtos e pedidos).
