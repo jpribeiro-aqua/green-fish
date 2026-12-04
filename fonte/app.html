@@ -2028,7 +2028,15 @@ function gfIA(q){
   var cfg=gfIACfg(); if(!cfg||!cfg.key) return null;
   var pano=gfPanorama(); var ctx=(pano&&pano.linhas.length)?pano.linhas.join("\n"):"Sem dados preenchidos ainda.";
   var corr=(pano&&pano.R&&pano.R.corr&&pano.R.corr.length)?("\nCorrelações: "+pano.R.corr.map(function(c){return c.de+"→"+c.pa+": "+c.v;}).join(" | ")):"";
-  var sys="Você é o assistente do AuFish, app de aquicultura (piscicultura e carcinicultura em RAS multitanque). Responda em português do Brasil, curto, direto e prático. Use SOMENTE os dados reais do cultivo abaixo (tempo real). Se a informação não estiver nos dados, diga que ainda não há esse dado no app e oriente qual aba preencher. Dados agora:\n"+ctx+corr;
+  var sys="Você é a Claude, atuando como o assistente do AuFish, app de aquicultura (piscicultura e carcinicultura em RAS multitanque). Responda em português do Brasil, curto, direto e prático. Use SOMENTE os dados reais do cultivo abaixo (tempo real). Se a informação não estiver nos dados, diga que ainda não há esse dado no app e oriente qual aba preencher. Dados agora:\n"+ctx+corr;
+  var prov=cfg.prov||(String(cfg.key).indexOf("sk-ant-")===0?"anthropic":"openai");
+  if(prov==="anthropic"){
+    var bodyA={model:cfg.model||"claude-3-5-haiku-latest",max_tokens:400,system:sys,messages:[{role:"user",content:String(q||"")}]};
+    return fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":cfg.key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify(bodyA)})
+      .then(function(r){return r.json();})
+      .then(function(d){ if(d&&d.error) return "A Claude recusou: "+((d.error&&d.error.message)||"verifique a chave")+"."; var t=d&&d.content&&d.content[0]&&d.content[0].text; return (t&&t.trim())||"Não obtive resposta da Claude agora."; })
+      .catch(function(e){ return "Não consegui falar com a Claude agora (confira a chave da Anthropic e a conexão). Mas posso responder pelo app: pergunte algo específico."; });
+  }
   var body={model:cfg.model||"gpt-4o-mini",messages:[{role:"system",content:sys},{role:"user",content:String(q||"")}],temperature:0.2,max_tokens:320};
   var base=(cfg.base||"https://api.openai.com/v1").replace(/\/$/,"");
   return fetch(base+"/chat/completions",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+cfg.key},body:JSON.stringify(body)})
@@ -19571,10 +19579,11 @@ setTimeout(busca,300);
    "<div class='gfset-row'><div class='txt'>Antecedência (dias)</div><input type='number' class='gfset-num' data-autonum='despDias' min='1' max='60'></div>"+
    "<div class='gfset-row'><div class='txt'>Alertar <b>água crítica</b><small>Leituras críticas no AquaNictemeral.</small></div><input type='checkbox' class='gfset-sw' data-auto='agua'></div>"+
    "<div class='gfset-h'>IA de conversa livre (opcional)</div>"+
-   "<div class='gfset-note'>Sem IA, o assistente já responde sobre tudo do app por regras. Com uma chave de IA, ele passa a entender <b>qualquer pergunta</b> em linguagem livre. A chave fica <b>só no seu aparelho</b>. Ao usar, um resumo dos seus dados atuais é enviado ao provedor da IA com a sua chave.</div>"+
-   "<div><div class='txt' style='font:13px system-ui,sans-serif;margin-bottom:5px'>Chave de API (OpenAI ou compatível)</div><input type='password' class='gfset-inp' id='gfia-key' placeholder='cole aqui sua chave (ex.: sk-...)' autocomplete='off'></div>"+
-   "<div><div class='txt' style='font:13px system-ui,sans-serif;margin-bottom:5px'>Modelo <small style='opacity:.7'>(opcional)</small></div><input type='text' class='gfset-inp' id='gfia-model' placeholder='gpt-4o-mini'></div>"+
-   "<div><div class='txt' style='font:13px system-ui,sans-serif;margin-bottom:5px'>Endpoint <small style='opacity:.7'>(opcional, para provedor compatível)</small></div><input type='text' class='gfset-inp' id='gfia-base' placeholder='https://api.openai.com/v1'></div>"+
+   "<div class='gfset-note'>Sem IA, o assistente já responde sobre tudo do app por regras. Com uma chave de IA, ele entende <b>qualquer pergunta</b> em linguagem livre, usando os seus dados reais como contexto. A opção <b>Claude (Anthropic)</b> faz a própria Claude ser a IA. A chave fica <b>só no seu aparelho</b>; ao usar, um resumo dos dados atuais é enviado ao provedor com a sua chave.</div>"+
+   "<div><div class='txt' style='font:13px system-ui,sans-serif;margin-bottom:5px'>Provedor da IA</div><select class='gfset-inp' id='gfia-prov'><option value='anthropic'>Claude (Anthropic)</option><option value='openai'>OpenAI (ou compatível)</option></select></div>"+
+   "<div><div class='txt' style='font:13px system-ui,sans-serif;margin-bottom:5px'>Chave de API</div><input type='password' class='gfset-inp' id='gfia-key' placeholder='cole sua chave (Claude: sk-ant-...)' autocomplete='off'></div>"+
+   "<div><div class='txt' style='font:13px system-ui,sans-serif;margin-bottom:5px'>Modelo <small style='opacity:.7'>(opcional)</small></div><input type='text' class='gfset-inp' id='gfia-model' placeholder='claude-3-5-haiku-latest'></div>"+
+   "<div id='gfia-baserow'><div class='txt' style='font:13px system-ui,sans-serif;margin-bottom:5px'>Endpoint <small style='opacity:.7'>(só OpenAI compatível)</small></div><input type='text' class='gfset-inp' id='gfia-base' placeholder='https://api.openai.com/v1'></div>"+
    "</div>";
   panel.appendChild(head); panel.appendChild(alerts); panel.appendChild(msgs); panel.appendChild(form); panel.appendChild(set);
   document.body.appendChild(fab); document.body.appendChild(panel);
@@ -19603,9 +19612,11 @@ setTimeout(busca,300);
     set.querySelectorAll("[data-auto]").forEach(function(c){ c.checked=!!cfg[c.dataset.auto]; });
     set.querySelectorAll("[data-autonum]").forEach(function(i){ i.value=cfg[i.dataset.autonum]!=null?cfg[i.dataset.autonum]:""; });
     var ia=(typeof window.gfIACfg==="function")?window.gfIACfg():{};
+    var pv=document.getElementById("gfia-prov"); if(pv) pv.value=ia.prov||"anthropic";
     var k=document.getElementById("gfia-key"); if(k) k.value=ia.key||"";
     var m=document.getElementById("gfia-model"); if(m) m.value=ia.model||"";
     var bs=document.getElementById("gfia-base"); if(bs) bs.value=ia.base||"";
+    var br=document.getElementById("gfia-baserow"); if(br) br.style.display=((ia.prov||"anthropic")==="openai")?"block":"none";
   }
   function saveSet(){
     if(typeof window.gfAutoSet==="function"){
@@ -19615,8 +19626,9 @@ setTimeout(busca,300);
       window.gfAutoSet(patch);
     }
     if(typeof window.gfIASet==="function"){
-      var k=document.getElementById("gfia-key"), m=document.getElementById("gfia-model"), bs=document.getElementById("gfia-base");
-      window.gfIASet({key:(k&&k.value||"").trim(), model:(m&&m.value||"").trim(), base:(bs&&bs.value||"").trim()});
+      var pv=document.getElementById("gfia-prov"), k=document.getElementById("gfia-key"), m=document.getElementById("gfia-model"), bs=document.getElementById("gfia-base");
+      window.gfIASet({prov:(pv&&pv.value)||"anthropic", key:(k&&k.value||"").trim(), model:(m&&m.value||"").trim(), base:(bs&&bs.value||"").trim()});
+      var br=document.getElementById("gfia-baserow"); if(br) br.style.display=((pv&&pv.value)==="openai")?"block":"none";
     }
     refreshAlerts(); refreshBadge();
   }
