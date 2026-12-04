@@ -2072,6 +2072,31 @@ function gfResp(q){
       return g.nome+" · "+gfCap(tipo)+" "+(idx+1)+": "+n(s.bio*fr,0)+" kg"+(s.on?" · "+f0(s.n*fr)+" animais · peso médio "+n(s.n>0?s.bio/s.n*1000:0,0)+" g":" · sem cultivo ativo")+". (Todos os "+tipo+"s deste grupo estão iguais — toque em “Individualizar” na aba Biomassa para dados próprios.)";
     }
 
+    // ===== LISTA POR TANQUE / VIVEIRO (cada tanque, todos os tanques, por tanque, dos tanques) =====
+    const _cueT = /\b(tanques|viveiros)\b/.test(t) || (/\b(tanque|viveiro)\b/.test(t) && /\b(cada|todos|todas|por|lista|dos|das|um a um|individual|separad|discrimin)\b/.test(t));
+    const _mBio = /biomassa|peso|animai|quanto|\btem\b|\bkg\b|lota|povoa|produ/.test(t);
+    if(_cueT && _mBio && !/despesc|abate|colher|rac|alimenta|capac|ocupa|folga|agua|temperat|oxig/.test(t)){
+      if(!ms||!ms.length) return "Cadastre os tanques na Calculadora e preencha o povoamento na aba Biomassa que eu passo a mostrar cada tanque.";
+      const alvo=grupo?[grupo]:ms.filter(m=>m.ok);
+      if(!alvo.length) return "Nenhum grupo válido ainda. Verifique o povoamento na aba Biomassa.";
+      let bp; try{ bp=bioParams(); }catch(e){ bp={rit:1,mort:0}; }
+      const linhas=[]; let temIguais=false;
+      alvo.forEach(g=>{
+        const q0=(g.g&&g.g.q)||1, uni=/^\s*viv/i.test(g.nome)?"Viveiro":"Tanque";
+        let subs=[]; try{ subs=gfExpand(g.t,{...g.g},dashState.p,bp.rit,bp.mort); }catch(e){ subs=[]; }
+        if(subs.length>1){
+          subs.forEach((sm,i)=>{ const s=sm.at(now); linhas.push(g.nome+" · "+uni+" "+(i+1)+": "+n(s.bio,0)+" kg"+(s.on?" · "+f0(s.n)+" animais · "+n(s.n>0?s.bio/s.n*1000:0,0)+" g":" · sem cultivo")); });
+        } else {
+          if(q0>1) temIguais=true;
+          const s=g.at(now), fr=1/q0;
+          linhas.push(g.nome+": "+f0(q0)+" "+uni.toLowerCase()+(q0>1?"s":"")+" de "+n(s.bio*fr,0)+" kg cada"+(s.on?" ("+f0(s.n*fr)+" animais · "+n(s.n>0?s.bio/s.n*1000:0,0)+" g por "+uni.toLowerCase()+")":"")+(q0>1?" — todos iguais":""));
+        }
+      });
+      const MAX=30; let corpo=linhas.slice(0,MAX).join("\n• "); if(linhas.length>MAX) corpo+="\n• …(+"+(linhas.length-MAX)+" linhas)";
+      const cab=grupo?("Biomassa por "+(/^\s*viv/i.test(grupo.nome)?"viveiro":"tanque")+" — "+grupo.nome+":"):"Biomassa de cada tanque/viveiro:";
+      return cab+"\n• "+corpo+(temIguais?"\n(Num grupo com tanques iguais, cada um tem a mesma biomassa — toque em “Individualizar” na aba Biomassa para povoar cada tanque separado e ver valores próprios.)":"");
+    }
+
     // ===== POR PROJETO / PROPRIEDADE =====
     if(/\b(projeto|propriedade|projetos|propriedades)\b/.test(t)){
       let L=[]; try{ L=window.gfPrev?gfPrev.todos():[]; }catch(e){ L=[]; }
