@@ -2026,6 +2026,7 @@ function gfPanorama(){
 }
 
 /* ===== IA livre opcional (o dono cola a própria chave; fica só no aparelho) ===== */
+function gfIAtxt(d){ try{ if(!d) return ""; if(Array.isArray(d.content)){ return d.content.filter(function(c){return c&&c.type==="text"&&c.text;}).map(function(c){return c.text;}).join("").trim(); } if(d.content&&d.content[0]&&d.content[0].text) return String(d.content[0].text).trim(); return ""; }catch(e){ return ""; } }
 function gfIACfg(){ try{return JSON.parse(localStorage.getItem(KEY+"-ia")||"{}");}catch(e){return {};} }
 function gfIASet(c){ try{localStorage.setItem(KEY+"-ia",JSON.stringify(Object.assign(gfIACfg(),c||{})));}catch(e){} }
 function gfIA(q){
@@ -2036,17 +2037,17 @@ function gfIA(q){
   var corr=(pano&&pano.R&&pano.R.corr&&pano.R.corr.length)?("\nCorrelações: "+pano.R.corr.map(function(c){return c.de+"→"+c.pa+": "+c.v;}).join(" | ")):"";
   var sys="Você é a Claude, atuando como o assistente do AuFish, app de aquicultura (piscicultura e carcinicultura em RAS multitanque). Responda em português do Brasil, curto, direto e prático. Use SOMENTE os dados reais do cultivo abaixo (tempo real). Se a informação não estiver nos dados, diga que ainda não há esse dado no app e oriente qual aba preencher. Dados agora:\n"+ctx+corr;
   if(prov==="proxy"){
-    var bodyP={model:cfg.model||"claude-3-5-haiku-latest",max_tokens:400,system:sys,messages:[{role:"user",content:String(q||"")}]};
+    var bodyP={model:cfg.model||"claude-haiku-5-5",max_tokens:400,system:sys,messages:[{role:"user",content:String(q||"")}]};
     return fetch(cfg.base,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(bodyP)})
       .then(function(r){return r.json();})
-      .then(function(d){ if(d&&d.error) return "O servidor recusou: "+((d.error&&d.error.message)||"verifique o proxy")+"."; var tx=d&&d.content&&d.content[0]&&d.content[0].text; return (tx&&tx.trim())||"Sem resposta do servidor da IA."; })
+      .then(function(d){ if(d&&d.error) return "O servidor recusou: "+((d.error&&d.error.message)||"verifique o proxy")+"."; var tx=gfIAtxt(d); return (tx&&tx.trim())||"Sem resposta do servidor da IA."; })
       .catch(function(e){ return "Não consegui falar com o servidor da IA agora (confira a URL do proxy). Mas posso responder pelo app: pergunte algo específico."; });
   }
   if(prov==="anthropic"){
-    var bodyA={model:cfg.model||"claude-3-5-haiku-latest",max_tokens:400,system:sys,messages:[{role:"user",content:String(q||"")}]};
+    var bodyA={model:cfg.model||"claude-haiku-5-5",max_tokens:400,system:sys,messages:[{role:"user",content:String(q||"")}]};
     return fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":cfg.key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify(bodyA)})
       .then(function(r){return r.json();})
-      .then(function(d){ if(d&&d.error) return "A Claude recusou: "+((d.error&&d.error.message)||"verifique a chave")+"."; var t=d&&d.content&&d.content[0]&&d.content[0].text; return (t&&t.trim())||"Não obtive resposta da Claude agora."; })
+      .then(function(d){ if(d&&d.error) return "A Claude recusou: "+((d.error&&d.error.message)||"verifique a chave")+"."; var t=gfIAtxt(d); return (t&&t.trim())||"Não obtive resposta da Claude agora."; })
       .catch(function(e){ return "Não consegui falar com a Claude agora (confira a chave da Anthropic e a conexão). Mas posso responder pelo app: pergunte algo específico."; });
   }
   var body={model:cfg.model||"gpt-4o-mini",messages:[{role:"system",content:sys},{role:"user",content:String(q||"")}],temperature:0.2,max_tokens:320};
