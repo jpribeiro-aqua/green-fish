@@ -2029,11 +2029,19 @@ function gfPanorama(){
 function gfIACfg(){ try{return JSON.parse(localStorage.getItem(KEY+"-ia")||"{}");}catch(e){return {};} }
 function gfIASet(c){ try{localStorage.setItem(KEY+"-ia",JSON.stringify(Object.assign(gfIACfg(),c||{})));}catch(e){} }
 function gfIA(q){
-  var cfg=gfIACfg(); if(!cfg||!cfg.key) return null;
+  var cfg=gfIACfg(); if(!cfg) return null;
+  var prov=cfg.prov||(String(cfg.key||"").indexOf("sk-ant-")===0?"anthropic":"openai");
+  if(prov==="proxy"){ if(!cfg.base) return null; } else if(!cfg.key){ return null; }
   var pano=gfPanorama(); var ctx=(pano&&pano.linhas.length)?pano.linhas.join("\n"):"Sem dados preenchidos ainda.";
   var corr=(pano&&pano.R&&pano.R.corr&&pano.R.corr.length)?("\nCorrelações: "+pano.R.corr.map(function(c){return c.de+"→"+c.pa+": "+c.v;}).join(" | ")):"";
   var sys="Você é a Claude, atuando como o assistente do AuFish, app de aquicultura (piscicultura e carcinicultura em RAS multitanque). Responda em português do Brasil, curto, direto e prático. Use SOMENTE os dados reais do cultivo abaixo (tempo real). Se a informação não estiver nos dados, diga que ainda não há esse dado no app e oriente qual aba preencher. Dados agora:\n"+ctx+corr;
-  var prov=cfg.prov||(String(cfg.key).indexOf("sk-ant-")===0?"anthropic":"openai");
+  if(prov==="proxy"){
+    var bodyP={model:cfg.model||"claude-3-5-haiku-latest",max_tokens:400,system:sys,messages:[{role:"user",content:String(q||"")}]};
+    return fetch(cfg.base,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(bodyP)})
+      .then(function(r){return r.json();})
+      .then(function(d){ if(d&&d.error) return "O servidor recusou: "+((d.error&&d.error.message)||"verifique o proxy")+"."; var tx=d&&d.content&&d.content[0]&&d.content[0].text; return (tx&&tx.trim())||"Sem resposta do servidor da IA."; })
+      .catch(function(e){ return "Não consegui falar com o servidor da IA agora (confira a URL do proxy). Mas posso responder pelo app: pergunte algo específico."; });
+  }
   if(prov==="anthropic"){
     var bodyA={model:cfg.model||"claude-3-5-haiku-latest",max_tokens:400,system:sys,messages:[{role:"user",content:String(q||"")}]};
     return fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":cfg.key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify(bodyA)})
@@ -2080,6 +2088,20 @@ function gfResp(q){
     const _cueT = /\b(tanques|viveiros)\b/.test(t) || (/\b(tanque|viveiro)\b/.test(t) && /\b(cada|todos|todas|por|lista|dos|das|um a um|individual|separad|discrimin)\b/.test(t));
     const _mBio = /biomassa|peso|animai|quanto|\btem\b|\bkg\b|lota|povoa|produ/.test(t);
     if(_cueT && _mBio && !/despesc|abate|colher|rac|alimenta|capac|ocupa|folga|agua|temperat|oxig/.test(t)){
+      // projeto salvo nomeado? (lista por tanque a partir dos lotes salvos de gfPrev)
+      let _projAberto=""; try{ _projAberto=(typeof projAtual==="function"&&projAtual())?(projAtual().nome||""):""; }catch(e){}
+      let _projNome=null;
+      try{ const LL=window.gfPrev?gfPrev.todos():[], nomes=[]; (LL||[]).forEach(l=>{ if(l.proj&&nomes.indexOf(l.proj)<0)nomes.push(l.proj); });
+        for(let i=0;i<nomes.length;i++){ if(nomes[i] && gfNorm(nomes[i])!==gfNorm(_projAberto) && t.indexOf(gfNorm(nomes[i]))>=0){ _projNome=nomes[i]; break; } } }catch(e){}
+      if(_projNome){
+        let Lp=[]; try{ Lp=(gfPrev.todos()||[]).filter(l=>l.proj===_projNome); }catch(e){}
+        const lp=[];
+        Lp.forEach(l=>{ let v; try{ v=gfPrev.valor(l,now); }catch(e){ v=null; } if(!v||v.pre) return;
+          const q=l.q||1, bioG=v.b||0, perT=q>0?bioG/q:bioG, w=v.w||0, nTk=w>0?(bioG/w*1000)/q:0, uni=/^\s*viv/i.test(l.g||"")?"viveiro":"tanque";
+          lp.push((l.g||"Grupo")+": "+f0(q)+" "+uni+(q>1?"s":"")+" de "+n(perT,0)+" kg cada"+(w>0?" ("+f0(nTk)+" "+(/camar/i.test(l.spn||"")?"camarões":"animais")+" · "+n(w,0)+" g)":"")); });
+        if(!lp.length) return "O projeto \u201c"+_projNome+"\u201d não tem lotes ativos agora.";
+        return "Biomassa por tanque — projeto \u201c"+_projNome+"\u201d:\n• "+lp.slice(0,30).join("\n• ")+"\n(Projetos salvos guardam por grupo; para ver cada tanque povoado separado, abra o projeto e use \u201cIndividualizar\u201d.)";
+      }
       if(!ms||!ms.length) return "Cadastre os tanques na Calculadora e preencha o povoamento na aba Biomassa que eu passo a mostrar cada tanque.";
       const alvo=grupo?[grupo]:ms.filter(m=>m.ok);
       if(!alvo.length) return "Nenhum grupo válido ainda. Verifique o povoamento na aba Biomassa.";
@@ -2211,7 +2233,7 @@ function gfResp(q){
 
     // ===== FALLBACK INTELIGENTE: IA livre (se houver chave) ou panorama =====
     let iaCfg=null; try{ iaCfg=gfIACfg(); }catch(e){}
-    if(iaCfg&&iaCfg.key){ const p=gfIA(q); if(p&&typeof p.then==="function") return p; }
+    if(iaCfg&&(iaCfg.key||(iaCfg.prov==="proxy"&&iaCfg.base))){ const p=gfIA(q); if(p&&typeof p.then==="function") return p; }
     const pano=gfPanorama();
     if(pano&&pano.linhas.length) return "Não tenho uma resposta exata para isso. Veja o panorama agora:\n• "+pano.linhas.join("\n• ")+"\n\nPergunte algo específico (ex.: \"biomassa do Grupo A\", \"custo por kg\", \"como está a água\"), ou ligue a IA livre na ⚙️ para conversar sem limites.";
     return "Posso responder sobre biomassa, ração, despesca, capacidade, água, biometria, mercado, beneficiamento, reprodução, financeiro e as correlações entre as abas — por grupo, tanque ou projeto. Preencha as abas e pergunte à vontade.";
@@ -19614,10 +19636,10 @@ setTimeout(busca,300);
    "<div class='gfset-row'><div class='txt'>Alertar <b>água crítica</b><small>Leituras críticas no AquaNictemeral.</small></div><input type='checkbox' class='gfset-sw' data-auto='agua'></div>"+
    "<div class='gfset-h'>IA de conversa livre (opcional)</div>"+
    "<div class='gfset-note'>Sem IA, o assistente já responde sobre tudo do app por regras. Com uma chave de IA, ele entende <b>qualquer pergunta</b> em linguagem livre, usando os seus dados reais como contexto. A opção <b>Claude (Anthropic)</b> faz a própria Claude ser a IA. A chave fica <b>só no seu aparelho</b>; ao usar, um resumo dos dados atuais é enviado ao provedor com a sua chave.</div>"+
-   "<div><div class='txt' style='font:13px system-ui,sans-serif;margin-bottom:5px'>Provedor da IA</div><select class='gfset-inp' id='gfia-prov'><option value='anthropic'>Claude (Anthropic)</option><option value='openai'>OpenAI (ou compatível)</option></select></div>"+
-   "<div><div class='txt' style='font:13px system-ui,sans-serif;margin-bottom:5px'>Chave de API</div><input type='password' class='gfset-inp' id='gfia-key' placeholder='cole sua chave (Claude: sk-ant-...)' autocomplete='off'></div>"+
+   "<div><div class='txt' style='font:13px system-ui,sans-serif;margin-bottom:5px'>Provedor da IA</div><select class='gfset-inp' id='gfia-prov'><option value='anthropic'>Claude (Anthropic) — chave no aparelho</option><option value='proxy'>Servidor próprio (sem chave, recomendado)</option><option value='openai'>OpenAI (ou compatível)</option></select></div>"+
+   "<div id='gfia-keyrow'><div class='txt' style='font:13px system-ui,sans-serif;margin-bottom:5px'>Chave de API</div><input type='password' class='gfset-inp' id='gfia-key' placeholder='cole sua chave (Claude: sk-ant-...)' autocomplete='off'></div>"+
    "<div><div class='txt' style='font:13px system-ui,sans-serif;margin-bottom:5px'>Modelo <small style='opacity:.7'>(opcional)</small></div><input type='text' class='gfset-inp' id='gfia-model' placeholder='claude-3-5-haiku-latest'></div>"+
-   "<div id='gfia-baserow'><div class='txt' style='font:13px system-ui,sans-serif;margin-bottom:5px'>Endpoint <small style='opacity:.7'>(só OpenAI compatível)</small></div><input type='text' class='gfset-inp' id='gfia-base' placeholder='https://api.openai.com/v1'></div>"+
+   "<div id='gfia-baserow'><div class='txt' style='font:13px system-ui,sans-serif;margin-bottom:5px'>Endpoint / URL do servidor</div><input type='text' class='gfset-inp' id='gfia-base' placeholder='https://… (seu proxy) ou https://api.openai.com/v1'></div>"+
    "</div>";
   panel.appendChild(head); panel.appendChild(alerts); panel.appendChild(msgs); panel.appendChild(form); panel.appendChild(set);
   document.body.appendChild(fab); document.body.appendChild(panel);
@@ -19650,7 +19672,9 @@ setTimeout(busca,300);
     var k=document.getElementById("gfia-key"); if(k) k.value=ia.key||"";
     var m=document.getElementById("gfia-model"); if(m) m.value=ia.model||"";
     var bs=document.getElementById("gfia-base"); if(bs) bs.value=ia.base||"";
-    var br=document.getElementById("gfia-baserow"); if(br) br.style.display=((ia.prov||"anthropic")==="openai")?"block":"none";
+    var pr=ia.prov||"anthropic";
+    var br=document.getElementById("gfia-baserow"); if(br) br.style.display=(pr==="openai"||pr==="proxy")?"block":"none";
+    var kr=document.getElementById("gfia-keyrow"); if(kr) kr.style.display=(pr==="proxy")?"none":"block";
   }
   function saveSet(){
     if(typeof window.gfAutoSet==="function"){
@@ -19662,7 +19686,9 @@ setTimeout(busca,300);
     if(typeof window.gfIASet==="function"){
       var pv=document.getElementById("gfia-prov"), k=document.getElementById("gfia-key"), m=document.getElementById("gfia-model"), bs=document.getElementById("gfia-base");
       window.gfIASet({prov:(pv&&pv.value)||"anthropic", key:(k&&k.value||"").trim(), model:(m&&m.value||"").trim(), base:(bs&&bs.value||"").trim()});
-      var br=document.getElementById("gfia-baserow"); if(br) br.style.display=((pv&&pv.value)==="openai")?"block":"none";
+      var prx=(pv&&pv.value)||"anthropic";
+      var br=document.getElementById("gfia-baserow"); if(br) br.style.display=(prx==="openai"||prx==="proxy")?"block":"none";
+      var kr=document.getElementById("gfia-keyrow"); if(kr) kr.style.display=(prx==="proxy")?"none":"block";
     }
     refreshAlerts(); refreshBadge();
   }
