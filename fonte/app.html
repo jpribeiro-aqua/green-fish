@@ -1992,8 +1992,9 @@ function gfExpand(t,g,p,rit,mort){
   }
   return out;
 }
-/* v391: lógica do assistente "Pergunte ao AuFish" — roda DENTRO do IIFE principal,
-   exposta em window.gfAsk. Responde a partir das contas que o app já faz. */
+/* v391+v393: lógica do assistente "Pergunte ao AuFish" — roda DENTRO do IIFE principal,
+   exposta em window.gfAsk. Responde das contas que o app já faz: biomassa, por grupo,
+   por tanque individual e por projeto; AquaNictemeral; biometria; financeiro/gestão. */
 function gfModels(){
   try{
     if(!dashState||!dashState.ok) return null;
@@ -2004,74 +2005,126 @@ function gfModels(){
 }
 function gfAskMem(){try{return JSON.parse(localStorage.getItem(KEY+"-ask-mem")||"{}");}catch(e){return {};}}
 function gfAskSave(m){try{localStorage.setItem(KEY+"-ask-mem",JSON.stringify(m));}catch(e){}}
+function gfNorm(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");}
+function gfCap(s){return s?s.charAt(0).toUpperCase()+s.slice(1):s;}
+
 function gfResp(q){
   try{
     const now=Date.now();
-    const norm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
-    const t=norm(q);
+    const t=gfNorm(q);
     const ms=gfModels();
-    if(!ms||!ms.length) return "Ainda não há grupos válidos. Cadastre os tanques na Calculadora e preencha o povoamento na aba Biomassa.";
-    let grupo=null;
-    for(const m of ms){ if(m.nome && t.indexOf(norm(m.nome))>=0){ grupo=m; break; } }
     const mem=gfAskMem();
+    const S=(arr,f)=>arr.reduce((a,m)=>a+(f(m)||0),0);
+
+    // grupo citado (no projeto aberto)
+    let grupo=null;
+    if(ms) for(const m of ms){ if(m.nome && t.indexOf(gfNorm(m.nome))>=0){ grupo=m; break; } }
+
+    // ===== TANQUE / VIVEIRO INDIVIDUAL =====
+    const mTk=t.match(/\b(tanque|viveiro)\s*(\d+)/);
+    if(mTk){
+      if(!ms||!ms.length) return "Cadastre os tanques na Calculadora e preencha o povoamento na aba Biomassa primeiro.";
+      const tipo=mTk[1], idx=parseInt(mTk[2],10)-1;
+      let g=grupo;
+      if(!g){ if(ms.length===1) g=ms[0]; else return "De qual grupo é o "+tipo+" "+(idx+1)+"? Ex.: \""+tipo+" "+(idx+1)+" do "+ms[0].nome+"\"."; }
+      let subs=[]; try{ const bp=bioParams(); subs=gfExpand(g.t,{...g.g},dashState.p,bp.rit,bp.mort); }catch(e){ subs=[]; }
+      const q0=(g.g&&g.g.q)||1;
+      if(idx<0||idx>=q0) return g.nome+" tem "+q0+" "+tipo+"(s). Escolha de 1 a "+q0+".";
+      if(subs.length>1){
+        const s=subs[idx].at(now);
+        return g.nome+" · "+gfCap(tipo)+" "+(idx+1)+": "+n(s.bio,0)+" kg"+(s.on?" · "+f0(s.n)+" animais · peso médio "+n(s.n>0?s.bio/s.n*1000:0,0)+" g"+(subs[idx].harvest>now?" · despesca "+fmtD(subs[idx].harvest):""):" · sem cultivo ativo")+".";
+      }
+      // não individualizado: tanques iguais -> fração do grupo
+      const s=g.at(now), fr=1/q0;
+      return g.nome+" · "+gfCap(tipo)+" "+(idx+1)+": "+n(s.bio*fr,0)+" kg"+(s.on?" · "+f0(s.n*fr)+" animais · peso médio "+n(s.n>0?s.bio/s.n*1000:0,0)+" g":" · sem cultivo ativo")+". (Todos os "+tipo+"s deste grupo estão iguais — toque em “Individualizar” na aba Biomassa para dados próprios por "+tipo+".)";
+    }
+
+    // ===== POR PROJETO / PROPRIEDADE =====
+    if(/\b(projeto|propriedade|projetos|propriedades)\b/.test(t)){
+      let L=[]; try{ L=window.gfPrev?gfPrev.todos():[]; }catch(e){ L=[]; }
+      const por={};
+      (L||[]).forEach(l=>{ try{ const v=gfPrev.valor(l,now); const p=por[l.pk]||(por[l.pk]={nome:l.proj,bio:0,lotes:0}); if(!v.pre){ p.bio+=v.b||0; p.lotes++; } }catch(e){} });
+      const arr=Object.values(por).sort((a,b)=>b.bio-a.bio);
+      if(!arr.length) return "No momento só há o projeto aberto. Salve outros projetos para eu comparar entre propriedades.";
+      if(/qual|maior|mais/.test(t)) return "Projeto com mais biomassa: "+arr[0].nome+" ("+n(arr[0].bio,0)+" kg). Total em "+arr.length+" projeto(s): "+n(arr.reduce((a,x)=>a+x.bio,0),0)+" kg.";
+      const cit=arr.find(p=>p.nome&&t.indexOf(gfNorm(p.nome))>=0);
+      if(cit) return "Projeto "+cit.nome+": "+n(cit.bio,0)+" kg de biomassa em "+cit.lotes+" lote(s).";
+      return "Biomassa por projeto: "+arr.slice(0,6).map(p=>p.nome+" "+n(p.bio,0)+" kg").join(" · ")+".";
+    }
+
+    // ===== AQUANICTEMERAL / ÁGUA =====
+    if(/\b(agua|aquanic|temperat|oxig|od|ph|amonia|amonia|nitrit|nitrog|qualidade)\b/.test(t)){
+      let A=null; try{ A=bxAgua(); }catch(e){}
+      if(!A) return "Ainda não há leituras de água. Faça leituras no AquaNictemeral e eu analiso temperatura, oxigênio e o status de cada unidade.";
+      let r="AquaNictemeral: "+(A.tm!=null?"temperatura média "+n(A.tm,1)+" °C":"temperatura —");
+      if(A.od){ r+=" · OD mínimo "+n(A.od.odMin,1)+(A.od.odMed!=null?" (médio "+n(A.od.odMed,1)+")":"")+" mg/L"; }
+      r+=" · "+(A.n||0)+" leitura(s)";
+      r+=A.crit?" · ⚠️ "+A.crit+" leitura(s) crítica(s)":" · sem leituras críticas";
+      return r+".";
+    }
+
+    // ===== BIOMETRIA =====
+    if(/biometria|ultima medic|ultima medi|cv|uniformidade|coeficiente de varia/.test(t)){
+      let B=[]; try{ B=bioDashResumo(); }catch(e){ B=[]; }
+      if(!B||!B.length) return "Ainda não há biometrias registradas. Faça uma biometria na aba Biomassa.";
+      const b=(grupo&&B.find(x=>gfNorm(x.nome)===gfNorm(grupo.nome)))||B[0];
+      return "Última biometria de "+b.nome+": peso médio "+n(b.pm,1)+" g"+(b.cv!=null?" · CV "+n(b.cv,1)+"%":"")+(b.gpd!=null?" · ganho "+n(b.gpd,2)+" g/dia":"")+(b.data?" ("+fmtD(b.data)+")":"")+".";
+    }
+
+    // ===== FINANCEIRO / GESTÃO =====
+    if(/financ|lucro|margem|custo|retorno|payback|investim|tir|vpl|receita|viabil|rentab|gestao/.test(t)){
+      let f=null; try{ f=gfFinResumo(); }catch(e){}
+      if(!f||!f.o){
+        let ga=null; try{ ga=(typeof gestResumo==="function")?gestResumo():null; }catch(e){}
+        if(ga&&ga.A&&ga.A.length) return "AquaGestão: "+ga.A.length+" alerta(s) de gestão. Abra a aba AquaGestão para ver os detalhes.";
+        return "Ainda não há dados financeiros suficientes. Preencha a aba Financeiro e o Local e viabilidade.";
+      }
+      const o=f.o;
+      if(/retorno|payback/.test(t)) return "Retorno (payback): "+(o.PRC!=null?n(o.PRC,1)+" anos":"—")+(o.TIR!=null?" · TIR "+n(o.TIR,1)+"%":"")+(o.VPL!=null?" · VPL "+n(o.VPL,0):"")+".";
+      if(/custo/.test(t)) return "Custo por kg: "+(o.cKg!=null?"R$ "+n(o.cKg,2):"—")+" · preço de venda "+(o.pV!=null?"R$ "+n(o.pV,2):"—")+".";
+      if(/investim/.test(t)) return "Investimento total estimado: "+(o.invTot!=null?"R$ "+n(o.invTot,0):"—")+".";
+      return "Financeiro: lucro "+(o.LO!=null?"R$ "+n(o.LO,0):"—")+" · margem "+(o.IL!=null?n(o.IL,1)+"%":"—")+" · custo/kg "+(o.cKg!=null?"R$ "+n(o.cKg,2):"—")+" · retorno "+(o.PRC!=null?n(o.PRC,1)+" anos":"—")+".";
+    }
+
+    // ===== ESCOPO DO PROJETO ABERTO (grupo ou total) =====
+    if(!ms||!ms.length) return "Ainda não há grupos válidos. Cadastre os tanques na Calculadora e preencha o povoamento na aba Biomassa.";
     const on=ms.filter(m=>m.ok && m.at(now).on);
     const base=grupo?[grupo]:on;
-    const S=(arr,f)=>arr.reduce((a,m)=>a+(f(m)||0),0);
     const bioT=S(base,m=>m.at(now).bio), nT=S(base,m=>m.at(now).n),
           gainT=S(base,m=>m.at(now).gain), feedT=S(base,m=>m.at(now).feed),
           capT=S(base,m=>m.cap);
     const pm=nT>0?bioT/nT*1000:0;
     const quem=grupo?grupo.nome:(on.length?"No total":"Nenhum grupo em cultivo");
     const lembra=()=>{ if(grupo){ mem.lastGroup=grupo.nome; mem.lastAt=now; gfAskSave(mem); } };
-    if(/\b(agua|temperat|oxig|od|qualidade)\b/.test(t)){
-      let A=null; try{A=bxAgua();}catch(e){}
-      if(!A) return "Ainda não há leituras de água. Faça leituras no AquaNictemeral e eu analiso temperatura e oxigênio.";
-      return "Água: temperatura média "+(A.tm!=null?n(A.tm,1)+" °C":"—")+(A.od?" · menor OD "+n(A.od.odMin,1)+" mg/L":"")+(A.crit?" · ⚠️ "+A.crit+" leitura(s) crítica(s)":" · sem leituras críticas")+".";
-    }
+
     if(/despesc|abate|colher|colheita/.test(t)){
       const prox=ms.filter(m=>m.ok&&m.harvest>now).sort((a,b)=>a.harvest-b.harvest);
-      if(/qual|mais perto|primeiro|proxim/.test(t)){
-        return prox.length? "O "+prox[0].nome+" é o próximo: despesca prevista em "+fmtD(prox[0].harvest)+"." : "Nenhum grupo com despesca prevista.";
-      }
-      if(grupo){ lembra(); return grupo.harvest>now ? grupo.nome+": despesca prevista em "+fmtD(grupo.harvest)+"." : grupo.nome+": já passou do ponto de despesca previsto."; }
-      return prox.length? "Próxima despesca: "+prox[0].nome+" em "+fmtD(prox[0].harvest)+"." : "Nenhuma despesca prevista no momento.";
+      if(/qual|mais perto|primeiro|proxim/.test(t)) return prox.length?"O "+prox[0].nome+" é o próximo: despesca prevista em "+fmtD(prox[0].harvest)+".":"Nenhum grupo com despesca prevista.";
+      if(grupo){ lembra(); return grupo.harvest>now?grupo.nome+": despesca prevista em "+fmtD(grupo.harvest)+".":grupo.nome+": já passou do ponto de despesca previsto."; }
+      return prox.length?"Próxima despesca: "+prox[0].nome+" em "+fmtD(prox[0].harvest)+".":"Nenhuma despesca prevista no momento.";
     }
     if(/capac|ocupa|folga|estour|lotou|cheio|densidade/.test(t)){
       const over=ms.filter(m=>m.ok&&m.cap>0&&m.at(now).bio>=m.cap);
       const occ=capT>0?bioT/capT*100:0, folga=Math.max(0,capT-bioT);
       if(over.length && !grupo) return "⚠️ "+over.length+" grupo(s) no limite da capacidade: "+over.map(m=>m.nome).join(", ")+". Ocupação total "+n(occ,1)+"%, folga "+n(folga,0)+" kg.";
-      lembra();
-      return quem+": ocupação "+n(occ,1)+"% · folga "+n(folga,0)+" kg (capacidade "+n(capT,0)+" kg).";
+      lembra(); return quem+": ocupação "+n(occ,1)+"% · folga "+n(folga,0)+" kg (capacidade "+n(capT,0)+" kg).";
     }
-    if(/rac|alimenta|arrac/.test(t)){
-      lembra();
-      return quem+": "+n(feedT,1)+" kg de ração hoje"+(grupo?"":" ("+on.length+" grupo(s) em cultivo)")+".";
-    }
-    if(/cresc|ganho|por dia|kg\/dia|g\/s/.test(t)){
-      lembra();
-      return quem+": crescendo "+n(gainT,1)+" kg por dia ("+n(gainT/86400*1000,2)+" g/s), peso médio "+n(pm,0)+" g.";
-    }
-    if(/peso med|peso medio|quantos anima|numero de anima|animais/.test(t)){
-      lembra();
-      return quem+": peso médio "+n(pm,1)+" g · "+f0(nT)+" animais · "+n(bioT,0)+" kg.";
-    }
-    if(/biomassa|quanto.*(kg|peix|camar)|quanto tem|total/.test(t)){
-      lembra();
-      return quem+": "+n(bioT,0)+" kg de biomassa agora"+(nT>0?" · "+f0(nT)+" animais · peso médio "+n(pm,0)+" g":"")+".";
-    }
-    if(/^(oi|ola|bom dia|boa tarde|boa noite|ajuda|help|menu)/.test(t)){
-      return "Oi! Eu respondo sobre o seu cultivo. Pergunte, por exemplo: \"quanto de ração hoje?\", \"quando despesco o Grupo A?\", \"algum tanque estourou a capacidade?\" ou \"qual a biomassa agora?\".";
-    }
-    return "Posso responder sobre biomassa, peso médio e animais, crescimento, ração do dia, despesca/abate, capacidade/ocupação e qualidade da água. Ex.: \"quanto de ração hoje no Grupo A?\" ou \"quando despesco?\".";
-  }catch(e){ return "Tive um problema ao calcular isso agora. Tente reformular, ou me diga o grupo (ex.: \"biomassa do Grupo A\")."; }
+    if(/rac|alimenta|arrac/.test(t)){ lembra(); return quem+": "+n(feedT,1)+" kg de ração hoje"+(grupo?"":" ("+on.length+" grupo(s) em cultivo)")+"."; }
+    if(/cresc|ganho|por dia|kg\/dia|g\/s/.test(t)){ lembra(); return quem+": crescendo "+n(gainT,1)+" kg por dia ("+n(gainT/86400*1000,2)+" g/s), peso médio "+n(pm,0)+" g."; }
+    if(/peso med|peso medio|quantos anima|numero de anima|animais/.test(t)){ lembra(); return quem+": peso médio "+n(pm,1)+" g · "+f0(nT)+" animais · "+n(bioT,0)+" kg."; }
+    if(/biomassa|quanto.*(kg|peix|camar)|quanto tem|total/.test(t)){ lembra(); return quem+": "+n(bioT,0)+" kg de biomassa agora"+(nT>0?" · "+f0(nT)+" animais · peso médio "+n(pm,0)+" g":"")+"."; }
+    if(/^(oi|ola|bom dia|boa tarde|boa noite|ajuda|help|menu)/.test(t)) return "Oi! Respondo sobre o seu cultivo. Ex.: \"biomassa do Tanque 3 do Grupo A\", \"quanto de ração hoje?\", \"como está a água?\", \"qual o retorno?\" ou \"qual projeto tem mais biomassa?\".";
+    return "Posso responder sobre biomassa, peso médio e animais, crescimento e ração — por grupo, por tanque/viveiro e por projeto — além de AquaNictemeral (água), biometria, despesca, capacidade e financeiro/viabilidade. Ex.: \"biomassa do Tanque 2\", \"como está a água?\", \"qual o custo por kg?\".";
+  }catch(e){ return "Tive um problema ao calcular isso agora. Tente reformular, ou diga o grupo/tanque (ex.: \"biomassa do Grupo A\")."; }
 }
 window.gfAsk=gfResp;
 window.gfAskMemGet=gfAskMem;
 
-/* v392 (Fase 2): automações com autorização do dono — tudo nasce DESLIGADO.
-   Só avisam (não alteram dados). Config em KEY+"-auto". Exposto em window.gfAuto. */
+/* v392 (Fase 2): automações com autorização do dono — tudo nasce DESLIGADO e, uma vez
+   ligado, FICA ligado até o dono desligar (config persistida em KEY+"-auto").
+   Só avisam (não alteram dados). Exposto em window.gfAuto. */
 function gfAutoCfg(){ try{return Object.assign({cap:false,desp:false,agua:false,capPct:85,despDias:7}, JSON.parse(localStorage.getItem(KEY+"-auto")||"{}"));}catch(e){return {cap:false,desp:false,agua:false,capPct:85,despDias:7};} }
-function gfAutoSet(c){ try{localStorage.setItem(KEY+"-auto",JSON.stringify(gfAutoCfg())); localStorage.setItem(KEY+"-auto",JSON.stringify(Object.assign(gfAutoCfg(),c)));}catch(e){} }
+function gfAutoSet(c){ try{localStorage.setItem(KEY+"-auto",JSON.stringify(Object.assign(gfAutoCfg(),c||{})));}catch(e){} }
 function gfAutoCheck(){
   const out=[]; let cfg; try{cfg=gfAutoCfg();}catch(e){return out;}
   if(!cfg.cap&&!cfg.desp&&!cfg.agua) return out;
