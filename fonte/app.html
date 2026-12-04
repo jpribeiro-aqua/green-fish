@@ -1992,9 +1992,9 @@ function gfExpand(t,g,p,rit,mort){
   }
   return out;
 }
-/* v391+v393: lógica do assistente "Pergunte ao AuFish" — roda DENTRO do IIFE principal,
-   exposta em window.gfAsk. Responde das contas que o app já faz: biomassa, por grupo,
-   por tanque individual e por projeto; AquaNictemeral; biometria; financeiro/gestão. */
+/* v391→v394: lógica do assistente "Pergunte ao AuFish" — roda DENTRO do IIFE principal.
+   Responde das contas que o app já faz, correlacionando TODAS as abas via coleta()/linhasTab(),
+   com detalhe por grupo, tanque/viveiro individual e projeto. IA livre opcional (com chave). */
 function gfModels(){
   try{
     if(!dashState||!dashState.ok) return null;
@@ -2007,6 +2007,36 @@ function gfAskMem(){try{return JSON.parse(localStorage.getItem(KEY+"-ask-mem")||
 function gfAskSave(m){try{localStorage.setItem(KEY+"-ask-mem",JSON.stringify(m));}catch(e){}}
 function gfNorm(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");}
 function gfCap(s){return s?s.charAt(0).toUpperCase()+s.slice(1):s;}
+function gfStrip(h){return String(h||"").replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim();}
+
+/* panorama em tempo real: usa o coleta() do app (todas as abas) + linhasTab() (formatação) */
+function gfPanorama(){
+  var coletaFn=window.gfColeta, linhasFn=window.gfLinhasTab, NA=window.gfNOME_ABA||{};
+  if(typeof coletaFn!=="function") return null;
+  let R; try{ R=coletaFn(); }catch(e){ return null; }
+  if(!R||!R.t) return null;
+  const ordem=["bio","racao","aqua","benef","merc","fin","repro","topo"];
+  const linhas=[];
+  ordem.forEach(k=>{ if(R.t[k]){ let s=""; try{ s=gfStrip((typeof linhasFn==="function")?linhasFn(k,R.t[k]):""); }catch(e){} if(s) linhas.push((NA[k]||k)+": "+s); } });
+  return {R, linhas, NA};
+}
+
+/* ===== IA livre opcional (o dono cola a própria chave; fica só no aparelho) ===== */
+function gfIACfg(){ try{return JSON.parse(localStorage.getItem(KEY+"-ia")||"{}");}catch(e){return {};} }
+function gfIASet(c){ try{localStorage.setItem(KEY+"-ia",JSON.stringify(Object.assign(gfIACfg(),c||{})));}catch(e){} }
+function gfIA(q){
+  var cfg=gfIACfg(); if(!cfg||!cfg.key) return null;
+  var pano=gfPanorama(); var ctx=(pano&&pano.linhas.length)?pano.linhas.join("\n"):"Sem dados preenchidos ainda.";
+  var corr=(pano&&pano.R&&pano.R.corr&&pano.R.corr.length)?("\nCorrelações: "+pano.R.corr.map(function(c){return c.de+"→"+c.pa+": "+c.v;}).join(" | ")):"";
+  var sys="Você é o assistente do AuFish, app de aquicultura (piscicultura e carcinicultura em RAS multitanque). Responda em português do Brasil, curto, direto e prático. Use SOMENTE os dados reais do cultivo abaixo (tempo real). Se a informação não estiver nos dados, diga que ainda não há esse dado no app e oriente qual aba preencher. Dados agora:\n"+ctx+corr;
+  var body={model:cfg.model||"gpt-4o-mini",messages:[{role:"system",content:sys},{role:"user",content:String(q||"")}],temperature:0.2,max_tokens:320};
+  var base=(cfg.base||"https://api.openai.com/v1").replace(/\/$/,"");
+  return fetch(base+"/chat/completions",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+cfg.key},body:JSON.stringify(body)})
+    .then(function(r){return r.json();})
+    .then(function(d){ if(d&&d.error) return "A IA recusou: "+((d.error&&d.error.message)||"verifique a chave")+"."; var t=d&&d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content; return (t&&t.trim())||"Não obtive resposta da IA agora."; })
+    .catch(function(e){ return "Não consegui falar com a IA agora (confira a chave e a conexão). Mas posso responder pelo app: pergunte algo específico."; });
+}
+window.gfIACfg=gfIACfg; window.gfIASet=gfIASet; window.gfPanorama=gfPanorama;
 
 function gfResp(q){
   try{
@@ -2015,8 +2045,6 @@ function gfResp(q){
     const ms=gfModels();
     const mem=gfAskMem();
     const S=(arr,f)=>arr.reduce((a,m)=>a+(f(m)||0),0);
-
-    // grupo citado (no projeto aberto)
     let grupo=null;
     if(ms) for(const m of ms){ if(m.nome && t.indexOf(gfNorm(m.nome))>=0){ grupo=m; break; } }
 
@@ -2025,18 +2053,15 @@ function gfResp(q){
     if(mTk){
       if(!ms||!ms.length) return "Cadastre os tanques na Calculadora e preencha o povoamento na aba Biomassa primeiro.";
       const tipo=mTk[1], idx=parseInt(mTk[2],10)-1;
-      let g=grupo;
-      if(!g){ if(ms.length===1) g=ms[0]; else return "De qual grupo é o "+tipo+" "+(idx+1)+"? Ex.: \""+tipo+" "+(idx+1)+" do "+ms[0].nome+"\"."; }
+      let g=grupo; if(!g){ if(ms.length===1) g=ms[0]; else return "De qual grupo é o "+tipo+" "+(idx+1)+"? Ex.: \""+tipo+" "+(idx+1)+" do "+ms[0].nome+"\"."; }
       let subs=[]; try{ const bp=bioParams(); subs=gfExpand(g.t,{...g.g},dashState.p,bp.rit,bp.mort); }catch(e){ subs=[]; }
       const q0=(g.g&&g.g.q)||1;
       if(idx<0||idx>=q0) return g.nome+" tem "+q0+" "+tipo+"(s). Escolha de 1 a "+q0+".";
-      if(subs.length>1){
-        const s=subs[idx].at(now);
+      if(subs.length>1){ const s=subs[idx].at(now);
         return g.nome+" · "+gfCap(tipo)+" "+(idx+1)+": "+n(s.bio,0)+" kg"+(s.on?" · "+f0(s.n)+" animais · peso médio "+n(s.n>0?s.bio/s.n*1000:0,0)+" g"+(subs[idx].harvest>now?" · despesca "+fmtD(subs[idx].harvest):""):" · sem cultivo ativo")+".";
       }
-      // não individualizado: tanques iguais -> fração do grupo
       const s=g.at(now), fr=1/q0;
-      return g.nome+" · "+gfCap(tipo)+" "+(idx+1)+": "+n(s.bio*fr,0)+" kg"+(s.on?" · "+f0(s.n*fr)+" animais · peso médio "+n(s.n>0?s.bio/s.n*1000:0,0)+" g":" · sem cultivo ativo")+". (Todos os "+tipo+"s deste grupo estão iguais — toque em “Individualizar” na aba Biomassa para dados próprios por "+tipo+".)";
+      return g.nome+" · "+gfCap(tipo)+" "+(idx+1)+": "+n(s.bio*fr,0)+" kg"+(s.on?" · "+f0(s.n*fr)+" animais · peso médio "+n(s.n>0?s.bio/s.n*1000:0,0)+" g":" · sem cultivo ativo")+". (Todos os "+tipo+"s deste grupo estão iguais — toque em “Individualizar” na aba Biomassa para dados próprios.)";
     }
 
     // ===== POR PROJETO / PROPRIEDADE =====
@@ -2052,14 +2077,32 @@ function gfResp(q){
       return "Biomassa por projeto: "+arr.slice(0,6).map(p=>p.nome+" "+n(p.bio,0)+" kg").join(" · ")+".";
     }
 
-    // ===== AQUANICTEMERAL / ÁGUA =====
-    if(/\b(agua|aquanic|temperat|oxig|od|ph|amonia|amonia|nitrit|nitrog|qualidade)\b/.test(t)){
+    // ===== CORRELAÇÕES ENTRE ABAS =====
+    if(/correlac|como.*(liga|relacion|cruz|influenc)|entre as abas|liga(c|ç)[aã]o entre|cruza/.test(t)){
+      const pano=gfPanorama();
+      if(!pano||!pano.R) return "Não consegui montar as correlações agora.";
+      const lig=pano.R.lig||[], corr=pano.R.corr||[];
+      if(!lig.length&&!corr.length) return "As abas preenchidas ainda não se cruzam. Preencha mais abas (ex.: Biomassa + Financeiro) para eu correlacionar.";
+      let r="Correlações entre as abas agora:";
+      if(corr.length) r+="\n• "+corr.slice(0,8).map(c=>c.de+" → "+c.pa+": "+c.v).join("\n• ");
+      else r+="\n• "+lig.slice(0,10).join("\n• ");
+      return r;
+    }
+
+    // ===== PANORAMA / RESUMO GERAL =====
+    if(/panorama|resumo geral|resumo do app|como esta tudo|situacao geral|visao geral|me da um resumo|resumo de tudo|tudo agora|status geral|como vai o cultivo|como esta o cultivo/.test(t)){
+      const pano=gfPanorama();
+      if(!pano||!pano.linhas.length) return "Ainda não há dados suficientes. Preencha a Calculadora e a Biomassa para começar.";
+      return "Panorama agora:\n• "+pano.linhas.join("\n• ");
+    }
+
+    // ===== AGUA / AQUANICTEMERAL =====
+    if(/\b(agua|aquanic|temperat|oxig|od|ph|amonia|nitrit|nitrog|qualidade)\b/.test(t)){
       let A=null; try{ A=bxAgua(); }catch(e){}
       if(!A) return "Ainda não há leituras de água. Faça leituras no AquaNictemeral e eu analiso temperatura, oxigênio e o status de cada unidade.";
       let r="AquaNictemeral: "+(A.tm!=null?"temperatura média "+n(A.tm,1)+" °C":"temperatura —");
       if(A.od){ r+=" · OD mínimo "+n(A.od.odMin,1)+(A.od.odMed!=null?" (médio "+n(A.od.odMed,1)+")":"")+" mg/L"; }
-      r+=" · "+(A.n||0)+" leitura(s)";
-      r+=A.crit?" · ⚠️ "+A.crit+" leitura(s) crítica(s)":" · sem leituras críticas";
+      r+=" · "+(A.n||0)+" leitura(s)"; r+=A.crit?" · ⚠️ "+A.crit+" crítica(s)":" · sem leituras críticas";
       return r+".";
     }
 
@@ -2074,11 +2117,9 @@ function gfResp(q){
     // ===== FINANCEIRO / GESTÃO =====
     if(/financ|lucro|margem|custo|retorno|payback|investim|tir|vpl|receita|viabil|rentab|gestao/.test(t)){
       let f=null; try{ f=gfFinResumo(); }catch(e){}
-      if(!f||!f.o){
-        let ga=null; try{ ga=(typeof gestResumo==="function")?gestResumo():null; }catch(e){}
+      if(!f||!f.o){ let ga=null; try{ ga=(typeof gestResumo==="function")?gestResumo():null; }catch(e){}
         if(ga&&ga.A&&ga.A.length) return "AquaGestão: "+ga.A.length+" alerta(s) de gestão. Abra a aba AquaGestão para ver os detalhes.";
-        return "Ainda não há dados financeiros suficientes. Preencha a aba Financeiro e o Local e viabilidade.";
-      }
+        return "Ainda não há dados financeiros suficientes. Preencha a aba Financeiro e o Local e viabilidade."; }
       const o=f.o;
       if(/retorno|payback/.test(t)) return "Retorno (payback): "+(o.PRC!=null?n(o.PRC,1)+" anos":"—")+(o.TIR!=null?" · TIR "+n(o.TIR,1)+"%":"")+(o.VPL!=null?" · VPL "+n(o.VPL,0):"")+".";
       if(/custo/.test(t)) return "Custo por kg: "+(o.cKg!=null?"R$ "+n(o.cKg,2):"—")+" · preço de venda "+(o.pV!=null?"R$ "+n(o.pV,2):"—")+".";
@@ -2086,43 +2127,63 @@ function gfResp(q){
       return "Financeiro: lucro "+(o.LO!=null?"R$ "+n(o.LO,0):"—")+" · margem "+(o.IL!=null?n(o.IL,1)+"%":"—")+" · custo/kg "+(o.cKg!=null?"R$ "+n(o.cKg,2):"—")+" · retorno "+(o.PRC!=null?n(o.PRC,1)+" anos":"—")+".";
     }
 
-    // ===== ESCOPO DO PROJETO ABERTO (grupo ou total) =====
-    if(!ms||!ms.length) return "Ainda não há grupos válidos. Cadastre os tanques na Calculadora e preencha o povoamento na aba Biomassa.";
-    const on=ms.filter(m=>m.ok && m.at(now).on);
-    const base=grupo?[grupo]:on;
-    const bioT=S(base,m=>m.at(now).bio), nT=S(base,m=>m.at(now).n),
-          gainT=S(base,m=>m.at(now).gain), feedT=S(base,m=>m.at(now).feed),
-          capT=S(base,m=>m.cap);
-    const pm=nT>0?bioT/nT*1000:0;
-    const quem=grupo?grupo.nome:(on.length?"No total":"Nenhum grupo em cultivo");
-    const lembra=()=>{ if(grupo){ mem.lastGroup=grupo.nome; mem.lastAt=now; gfAskSave(mem); } };
+    // ===== DEMAIS ABAS (mercado, beneficiamento, reprodução, estoque de ração, levantamentos) =====
+    const TABKW=[
+      [/mercad|client|vend|funil|frete|comprador|nicho/, "merc"],
+      [/benefic|file|rendiment|processa|abatedou|corte|despescado/, "benef"],
+      [/reprodu|alevin|plantel|matriz|larvicul|forma jovem|pos-larva|desova/, "repro"],
+      [/estoque de rac|saco de rac|pedido de rac|validade da rac|rac.*estoque|estoque.*rac/, "racao"],
+      [/levantament|topograf|terra|escava|movimenta/, "topo"]
+    ];
+    for(const pair of TABKW){ if(pair[0].test(t)){
+      const pano=gfPanorama(); const k=pair[1];
+      if(pano&&pano.R&&pano.R.t&&pano.R.t[k]){ let s=""; try{ s=gfStrip(window.gfLinhasTab(k,pano.R.t[k])); }catch(e){}
+        if(s) return ((pano.NA&&pano.NA[k])||k)+": "+s+"."; }
+      return "Ainda não há dados dessa aba. Abra e preencha a aba correspondente que eu passo a responder.";
+    } }
 
-    if(/despesc|abate|colher|colheita/.test(t)){
-      const prox=ms.filter(m=>m.ok&&m.harvest>now).sort((a,b)=>a.harvest-b.harvest);
-      if(/qual|mais perto|primeiro|proxim/.test(t)) return prox.length?"O "+prox[0].nome+" é o próximo: despesca prevista em "+fmtD(prox[0].harvest)+".":"Nenhum grupo com despesca prevista.";
-      if(grupo){ lembra(); return grupo.harvest>now?grupo.nome+": despesca prevista em "+fmtD(grupo.harvest)+".":grupo.nome+": já passou do ponto de despesca previsto."; }
-      return prox.length?"Próxima despesca: "+prox[0].nome+" em "+fmtD(prox[0].harvest)+".":"Nenhuma despesca prevista no momento.";
+    // ===== ESCOPO DO PROJETO ABERTO (grupo ou total) =====
+    if(ms&&ms.length){
+      const on=ms.filter(m=>m.ok && m.at(now).on);
+      const base=grupo?[grupo]:on;
+      const bioT=S(base,m=>m.at(now).bio), nT=S(base,m=>m.at(now).n), gainT=S(base,m=>m.at(now).gain), feedT=S(base,m=>m.at(now).feed), capT=S(base,m=>m.cap);
+      const pm=nT>0?bioT/nT*1000:0;
+      const quem=grupo?grupo.nome:(on.length?"No total":"Nenhum grupo em cultivo");
+      const lembra=()=>{ if(grupo){ mem.lastGroup=grupo.nome; mem.lastAt=now; gfAskSave(mem); } };
+      if(/despesc|abate|colher|colheita/.test(t)){
+        const prox=ms.filter(m=>m.ok&&m.harvest>now).sort((a,b)=>a.harvest-b.harvest);
+        if(/qual|mais perto|primeiro|proxim/.test(t)) return prox.length?"O "+prox[0].nome+" é o próximo: despesca prevista em "+fmtD(prox[0].harvest)+".":"Nenhum grupo com despesca prevista.";
+        if(grupo){ lembra(); return grupo.harvest>now?grupo.nome+": despesca prevista em "+fmtD(grupo.harvest)+".":grupo.nome+": já passou do ponto de despesca previsto."; }
+        return prox.length?"Próxima despesca: "+prox[0].nome+" em "+fmtD(prox[0].harvest)+".":"Nenhuma despesca prevista no momento.";
+      }
+      if(/capac|ocupa|folga|estour|lotou|cheio|densidade/.test(t)){
+        const over=ms.filter(m=>m.ok&&m.cap>0&&m.at(now).bio>=m.cap);
+        const occ=capT>0?bioT/capT*100:0, folga=Math.max(0,capT-bioT);
+        if(over.length && !grupo) return "⚠️ "+over.length+" grupo(s) no limite da capacidade: "+over.map(m=>m.nome).join(", ")+". Ocupação total "+n(occ,1)+"%, folga "+n(folga,0)+" kg.";
+        lembra(); return quem+": ocupação "+n(occ,1)+"% · folga "+n(folga,0)+" kg (capacidade "+n(capT,0)+" kg).";
+      }
+      if(/rac|alimenta|arrac/.test(t)){ lembra(); return quem+": "+n(feedT,1)+" kg de ração hoje"+(grupo?"":" ("+on.length+" grupo(s) em cultivo)")+"."; }
+      if(/cresc|ganho|por dia|kg\/dia|g\/s/.test(t)){ lembra(); return quem+": crescendo "+n(gainT,1)+" kg por dia ("+n(gainT/86400*1000,2)+" g/s), peso médio "+n(pm,0)+" g."; }
+      if(/peso med|peso medio|quantos anima|numero de anima|animais/.test(t)){ lembra(); return quem+": peso médio "+n(pm,1)+" g · "+f0(nT)+" animais · "+n(bioT,0)+" kg."; }
+      if(/biomassa|quanto.*(kg|peix|camar)|quanto tem/.test(t)){ lembra(); return quem+": "+n(bioT,0)+" kg de biomassa agora"+(nT>0?" · "+f0(nT)+" animais · peso médio "+n(pm,0)+" g":"")+"."; }
     }
-    if(/capac|ocupa|folga|estour|lotou|cheio|densidade/.test(t)){
-      const over=ms.filter(m=>m.ok&&m.cap>0&&m.at(now).bio>=m.cap);
-      const occ=capT>0?bioT/capT*100:0, folga=Math.max(0,capT-bioT);
-      if(over.length && !grupo) return "⚠️ "+over.length+" grupo(s) no limite da capacidade: "+over.map(m=>m.nome).join(", ")+". Ocupação total "+n(occ,1)+"%, folga "+n(folga,0)+" kg.";
-      lembra(); return quem+": ocupação "+n(occ,1)+"% · folga "+n(folga,0)+" kg (capacidade "+n(capT,0)+" kg).";
-    }
-    if(/rac|alimenta|arrac/.test(t)){ lembra(); return quem+": "+n(feedT,1)+" kg de ração hoje"+(grupo?"":" ("+on.length+" grupo(s) em cultivo)")+"."; }
-    if(/cresc|ganho|por dia|kg\/dia|g\/s/.test(t)){ lembra(); return quem+": crescendo "+n(gainT,1)+" kg por dia ("+n(gainT/86400*1000,2)+" g/s), peso médio "+n(pm,0)+" g."; }
-    if(/peso med|peso medio|quantos anima|numero de anima|animais/.test(t)){ lembra(); return quem+": peso médio "+n(pm,1)+" g · "+f0(nT)+" animais · "+n(bioT,0)+" kg."; }
-    if(/biomassa|quanto.*(kg|peix|camar)|quanto tem|total/.test(t)){ lembra(); return quem+": "+n(bioT,0)+" kg de biomassa agora"+(nT>0?" · "+f0(nT)+" animais · peso médio "+n(pm,0)+" g":"")+"."; }
-    if(/^(oi|ola|bom dia|boa tarde|boa noite|ajuda|help|menu)/.test(t)) return "Oi! Respondo sobre o seu cultivo. Ex.: \"biomassa do Tanque 3 do Grupo A\", \"quanto de ração hoje?\", \"como está a água?\", \"qual o retorno?\" ou \"qual projeto tem mais biomassa?\".";
-    return "Posso responder sobre biomassa, peso médio e animais, crescimento e ração — por grupo, por tanque/viveiro e por projeto — além de AquaNictemeral (água), biometria, despesca, capacidade e financeiro/viabilidade. Ex.: \"biomassa do Tanque 2\", \"como está a água?\", \"qual o custo por kg?\".";
+
+    if(/^(oi|ola|bom dia|boa tarde|boa noite|ajuda|help|menu|o que voce|o que vc|o que sabe)/.test(t))
+      return "Oi! Respondo em tempo real sobre todo o seu cultivo: biomassa, ração, despesca, capacidade, água, biometria, mercado, beneficiamento, reprodução, financeiro e as correlações entre as abas — por grupo, tanque/viveiro ou projeto. Ex.: \"panorama\", \"biomassa do Tanque 3\", \"como está a água?\", \"qual o retorno?\" ou \"correlacione as abas\".";
+
+    // ===== FALLBACK INTELIGENTE: IA livre (se houver chave) ou panorama =====
+    let iaCfg=null; try{ iaCfg=gfIACfg(); }catch(e){}
+    if(iaCfg&&iaCfg.key){ const p=gfIA(q); if(p&&typeof p.then==="function") return p; }
+    const pano=gfPanorama();
+    if(pano&&pano.linhas.length) return "Não tenho uma resposta exata para isso. Veja o panorama agora:\n• "+pano.linhas.join("\n• ")+"\n\nPergunte algo específico (ex.: \"biomassa do Grupo A\", \"custo por kg\", \"como está a água\"), ou ligue a IA livre na ⚙️ para conversar sem limites.";
+    return "Posso responder sobre biomassa, ração, despesca, capacidade, água, biometria, mercado, beneficiamento, reprodução, financeiro e as correlações entre as abas — por grupo, tanque ou projeto. Preencha as abas e pergunte à vontade.";
   }catch(e){ return "Tive um problema ao calcular isso agora. Tente reformular, ou diga o grupo/tanque (ex.: \"biomassa do Grupo A\")."; }
 }
 window.gfAsk=gfResp;
 window.gfAskMemGet=gfAskMem;
 
-/* v392 (Fase 2): automações com autorização do dono — tudo nasce DESLIGADO e, uma vez
-   ligado, FICA ligado até o dono desligar (config persistida em KEY+"-auto").
-   Só avisam (não alteram dados). Exposto em window.gfAuto. */
+/* v392 (Fase 2): automações com autorização — tudo nasce DESLIGADO e, uma vez ligado,
+   FICA ligado até o dono desligar (config persistida em KEY+"-auto"). Só avisam. */
 function gfAutoCfg(){ try{return Object.assign({cap:false,desp:false,agua:false,capPct:85,despDias:7}, JSON.parse(localStorage.getItem(KEY+"-auto")||"{}"));}catch(e){return {cap:false,desp:false,agua:false,capPct:85,despDias:7};} }
 function gfAutoSet(c){ try{localStorage.setItem(KEY+"-auto",JSON.stringify(Object.assign(gfAutoCfg(),c||{})));}catch(e){} }
 function gfAutoCheck(){
@@ -15158,7 +15219,7 @@ async function donoCard(){const vd=document.getElementById("view-dash");let c=do
     c.addEventListener("click",e=>{const b=e.target.closest("[data-gfdc]");if(b){DC.em=0;donoCard()}});
     c.addEventListener("toggle",e=>{const d=e.target;if(d.dataset&&d.dataset.gfdcu){if(d.open)DC.aberto=d.dataset.gfdcu;else if(DC.aberto===d.dataset.gfdcu)DC.aberto=""}},true)}
   c.hidden=false;if(!DC.L)c.innerHTML=cardHTML();if(Date.now()-DC.em>60000)await carregaDono();c.innerHTML=cardHTML()}
-window.gfDonoCorr=donoCard;
+window.gfDonoCorr=donoCard;try{window.gfColeta=coleta;window.gfLinhasTab=linhasTab;window.gfNOME_ABA=NOME_ABA;}catch(e){}
 
 liga();
 })();
@@ -19446,9 +19507,9 @@ setTimeout(busca,300);
 })();
 </script>
 <script>
-/* v391+v392: UI do assistente "Pergunte ao AuFish" + Automações (Fase 2).
-   Usa window.gfAsk (perguntas) e window.gfAuto/gfAutoCfg/gfAutoSet (automações).
-   Tudo roda no app; automações nascem DESLIGADAS. Módulo independente. */
+/* v391→v394: UI do assistente "Pergunte ao AuFish" + Automações + IA opcional.
+   Usa window.gfAsk (perguntas), window.gfAuto/gfAutoCfg/gfAutoSet (automações),
+   window.gfIACfg/gfIASet (IA livre). Respostas podem ser síncronas ou Promise. */
 (function(){
   if(window.__gfAskUI) return; window.__gfAskUI=1;
   function el(tag,cls,html){var e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e;}
@@ -19457,7 +19518,7 @@ setTimeout(busca,300);
   "#gfask-fab{position:fixed;right:16px;bottom:16px;z-index:9998;background:linear-gradient(135deg,#0b7a56,#1fc98a);color:#fff;border:none;border-radius:28px;height:52px;padding:0 18px;font:600 15px system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer;display:flex;align-items:center;gap:8px}"+
   "#gfask-fab:active{transform:scale(.97)}"+
   "#gfask-badge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;border-radius:10px;background:#e4572e;color:#fff;font:700 12px system-ui,sans-serif;display:none;align-items:center;justify-content:center;padding:0 5px;box-shadow:0 2px 6px rgba(0,0,0,.3)}"+
-  "#gfask-panel{position:fixed;right:16px;bottom:16px;z-index:9999;width:min(390px,calc(100vw - 32px));height:min(580px,calc(100vh - 32px));background:#0e3b2e;color:#eafff5;border:1px solid rgba(255,255,255,.12);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.4);display:none;flex-direction:column;overflow:hidden}"+
+  "#gfask-panel{position:fixed;right:16px;bottom:16px;z-index:9999;width:min(390px,calc(100vw - 32px));height:min(600px,calc(100vh - 32px));background:#0e3b2e;color:#eafff5;border:1px solid rgba(255,255,255,.12);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.4);display:none;flex-direction:column;overflow:hidden}"+
   "#gfask-panel.on{display:flex}"+
   "#gfask-head{background:linear-gradient(135deg,#0b7a56,#1fc98a);color:#fff;padding:12px 14px;font:700 15px system-ui,sans-serif;display:flex;align-items:center;gap:8px}"+
   "#gfask-head .t{flex:1}"+
@@ -19467,7 +19528,7 @@ setTimeout(busca,300);
   ".gfask-al{font:13px/1.4 system-ui,sans-serif;background:rgba(255,255,255,.08);border-left:3px solid #e4572e;border-radius:8px;padding:7px 10px}"+
   ".gfask-al.aviso{border-left-color:#e3b23c}"+
   "#gfask-msgs{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;background:rgba(0,0,0,.14)}"+
-  ".gfask-b{max-width:85%;padding:9px 12px;border-radius:14px;font:14px/1.45 system-ui,sans-serif;white-space:pre-wrap;word-wrap:break-word}"+
+  ".gfask-b{max-width:88%;padding:9px 12px;border-radius:14px;font:14px/1.45 system-ui,sans-serif;white-space:pre-wrap;word-wrap:break-word}"+
   ".gfask-u{align-self:flex-end;background:#1fc98a;color:#07281e;border-bottom-right-radius:4px}"+
   ".gfask-a{align-self:flex-start;background:rgba(255,255,255,.1);border-bottom-left-radius:4px}"+
   "#gfask-form{display:flex;gap:6px;padding:10px;border-top:1px solid rgba(255,255,255,.1)}"+
@@ -19486,60 +19547,78 @@ setTimeout(busca,300);
   ".gfset-sw::after{content:'';position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.15s}"+
   ".gfset-sw:checked::after{left:20px}"+
   ".gfset-num{width:64px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:inherit;padding:5px 7px;font:13px system-ui,sans-serif}"+
+  ".gfset-inp{width:100%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:inherit;padding:8px 10px;font:13px system-ui,sans-serif;box-sizing:border-box}"+
+  ".gfset-h{font:700 13px system-ui,sans-serif;margin-top:4px;border-top:1px solid rgba(255,255,255,.1);padding-top:12px}"+
   ".gfset-note{font:12px/1.5 system-ui,sans-serif;opacity:.75;background:rgba(255,255,255,.06);border-radius:10px;padding:10px}";
   document.head.appendChild(st);
 
   var fab=el("button",null,"🐟 Pergunte<span id='gfask-badge'></span>"); fab.id="gfask-fab";
   var panel=el("div"); panel.id="gfask-panel";
-  var head=el("div",null,"<span class='t'>🐟 Pergunte ao AuFish</span><button id='gfask-gear' title='Automações' aria-label='Automações'>⚙️</button><button id='gfask-x' title='Fechar' aria-label='Fechar'>×</button>"); head.id="gfask-head";
+  var head=el("div",null,"<span class='t'>🐟 Pergunte ao AuFish</span><button id='gfask-gear' title='Automações e IA' aria-label='Ajustes'>⚙️</button><button id='gfask-x' title='Fechar' aria-label='Fechar'>×</button>"); head.id="gfask-head";
   var alerts=el("div"); alerts.id="gfask-alerts";
   var msgs=el("div"); msgs.id="gfask-msgs";
   var form=el("form"); form.id="gfask-form";
-  form.innerHTML="<input id='gfask-in' placeholder='Pergunte sobre o cultivo…' autocomplete='off'><button id='gfask-send' type='submit'>➤</button>";
-  // painel de automações
+  form.innerHTML="<input id='gfask-in' placeholder='Pergunte qualquer coisa do cultivo…' autocomplete='off'><button id='gfask-send' type='submit'>➤</button>";
   var set=el("div"); set.id="gfask-set";
   set.innerHTML=
-   "<div id='gfask-sethead' style='background:linear-gradient(135deg,#0b7a56,#1fc98a);color:#fff;padding:12px 14px;font:700 15px system-ui,sans-serif;display:flex;align-items:center;gap:8px'><span style='flex:1'>⚙️ Automações</span><button id='gfask-setback' style='background:transparent;border:none;color:#fff;font-size:20px;cursor:pointer'>←</button></div>"+
+   "<div style='background:linear-gradient(135deg,#0b7a56,#1fc98a);color:#fff;padding:12px 14px;font:700 15px system-ui,sans-serif;display:flex;align-items:center;gap:8px'><span style='flex:1'>⚙️ Automações e IA</span><button id='gfask-setback' style='background:transparent;border:none;color:#fff;font-size:20px;cursor:pointer'>←</button></div>"+
    "<div class='body'>"+
-   "<div class='gfset-note'>Tudo começa <b>desligado</b>. Ligue só o que você quiser. Estas automações <b>apenas avisam</b> — não mudam seus dados nem criam ordens. A decisão é sua.</div>"+
-   "<div class='gfset-row'><div class='txt'>Alertar quando um tanque chega perto da <b>capacidade</b><small>Avisa ao atingir o limite que você definir.</small></div><input type='checkbox' class='gfset-sw' data-auto='cap'></div>"+
-   "<div class='gfset-row'><div class='txt'>Limite de capacidade<small>% da biomassa máxima para disparar o alerta.</small></div><input type='number' class='gfset-num' data-autonum='capPct' min='50' max='100'></div>"+
-   "<div class='gfset-row'><div class='txt'>Avisar <b>despesca próxima</b><small>Avisa quando faltam poucos dias para o ponto de abate.</small></div><input type='checkbox' class='gfset-sw' data-auto='desp'></div>"+
-   "<div class='gfset-row'><div class='txt'>Antecedência (dias)<small>Com quantos dias de antecedência avisar.</small></div><input type='number' class='gfset-num' data-autonum='despDias' min='1' max='60'></div>"+
-   "<div class='gfset-row'><div class='txt'>Alertar <b>água crítica</b><small>Avisa quando o AquaNictemeral registra leituras críticas.</small></div><input type='checkbox' class='gfset-sw' data-auto='agua'></div>"+
+   "<div class='gfset-h'>Automações</div>"+
+   "<div class='gfset-note'>Tudo começa <b>desligado</b> e, uma vez ligado, <b>fica ligado até você desligar</b>. Estas automações <b>apenas avisam</b> — não mudam seus dados nem criam ordens.</div>"+
+   "<div class='gfset-row'><div class='txt'>Alertar perto da <b>capacidade</b><small>Avisa ao atingir o limite definido.</small></div><input type='checkbox' class='gfset-sw' data-auto='cap'></div>"+
+   "<div class='gfset-row'><div class='txt'>Limite de capacidade<small>% da biomassa máxima.</small></div><input type='number' class='gfset-num' data-autonum='capPct' min='50' max='100'></div>"+
+   "<div class='gfset-row'><div class='txt'>Avisar <b>despesca próxima</b><small>Faltando poucos dias para o abate.</small></div><input type='checkbox' class='gfset-sw' data-auto='desp'></div>"+
+   "<div class='gfset-row'><div class='txt'>Antecedência (dias)</div><input type='number' class='gfset-num' data-autonum='despDias' min='1' max='60'></div>"+
+   "<div class='gfset-row'><div class='txt'>Alertar <b>água crítica</b><small>Leituras críticas no AquaNictemeral.</small></div><input type='checkbox' class='gfset-sw' data-auto='agua'></div>"+
+   "<div class='gfset-h'>IA de conversa livre (opcional)</div>"+
+   "<div class='gfset-note'>Sem IA, o assistente já responde sobre tudo do app por regras. Com uma chave de IA, ele passa a entender <b>qualquer pergunta</b> em linguagem livre. A chave fica <b>só no seu aparelho</b>. Ao usar, um resumo dos seus dados atuais é enviado ao provedor da IA com a sua chave.</div>"+
+   "<div><div class='txt' style='font:13px system-ui,sans-serif;margin-bottom:5px'>Chave de API (OpenAI ou compatível)</div><input type='password' class='gfset-inp' id='gfia-key' placeholder='cole aqui sua chave (ex.: sk-...)' autocomplete='off'></div>"+
+   "<div><div class='txt' style='font:13px system-ui,sans-serif;margin-bottom:5px'>Modelo <small style='opacity:.7'>(opcional)</small></div><input type='text' class='gfset-inp' id='gfia-model' placeholder='gpt-4o-mini'></div>"+
+   "<div><div class='txt' style='font:13px system-ui,sans-serif;margin-bottom:5px'>Endpoint <small style='opacity:.7'>(opcional, para provedor compatível)</small></div><input type='text' class='gfset-inp' id='gfia-base' placeholder='https://api.openai.com/v1'></div>"+
    "</div>";
   panel.appendChild(head); panel.appendChild(alerts); panel.appendChild(msgs); panel.appendChild(form); panel.appendChild(set);
   document.body.appendChild(fab); document.body.appendChild(panel);
 
   function add(txt,who){var b=el("div","gfask-b "+(who==="u"?"gfask-u":"gfask-a"),null);b.textContent=txt;msgs.appendChild(b);msgs.scrollTop=msgs.scrollHeight;return b;}
-  function ask(q){ add(q,"u"); var a=(typeof window.gfAsk==="function")?window.gfAsk(q):"O app ainda está carregando. Tente de novo em instantes."; setTimeout(function(){add(a,"a");},120); }
+  function ask(q){
+    add(q,"u");
+    var a=(typeof window.gfAsk==="function")?window.gfAsk(q):"O app ainda está carregando. Tente de novo em instantes.";
+    if(a&&typeof a.then==="function"){
+      var pend=add("Pensando…","a");
+      a.then(function(txt){ pend.textContent=txt; msgs.scrollTop=msgs.scrollHeight; }).catch(function(){ pend.textContent="Não consegui responder agora."; });
+    } else { setTimeout(function(){add(a,"a");},110); }
+  }
 
-  var w=add("Oi! Sou o assistente do AuFish. Respondo sobre o seu cultivo em tempo real. Toque numa sugestão ou escreva sua pergunta:","a");
+  var w=add("Oi! Sou o assistente do AuFish. Respondo em tempo real sobre TODO o seu cultivo — biomassa, ração, água, despesca, mercado, financeiro e as correlações entre as abas. Pergunte à vontade ou toque numa sugestão:","a");
   var chips=el("div","gfask-chips",null);
-  ["Qual a biomassa agora?","Quanto de ração hoje?","Quando despesco?","Algum tanque estourou?","Como está a água?"].forEach(function(c){var b=el("button","gfask-chip",null);b.type="button";b.textContent=c;b.onclick=function(){ask(c);};chips.appendChild(b);});
+  ["Panorama agora","Qual a biomassa?","Quanto de ração hoje?","Quando despesco?","Como está a água?","Qual o retorno?","Correlacione as abas"].forEach(function(c){var b=el("button","gfask-chip",null);b.type="button";b.textContent=c;b.onclick=function(){ask(c);};chips.appendChild(b);});
   w.appendChild(chips);
 
   function alertList(){ try{ return (typeof window.gfAuto==="function")?window.gfAuto():[]; }catch(e){ return []; } }
-  function refreshAlerts(){
-    var a=alertList(); alerts.innerHTML="";
-    a.forEach(function(x){ var d=el("div","gfask-al "+(x.nivel==="aviso"?"aviso":""),null); d.textContent=x.txt; alerts.appendChild(d); });
-  }
-  function refreshBadge(){
-    var a=alertList(); var b=document.getElementById("gfask-badge");
-    if(b){ if(a.length){ b.textContent=a.length; b.style.display="flex"; } else { b.style.display="none"; } }
-  }
+  function refreshAlerts(){ var a=alertList(); alerts.innerHTML=""; a.forEach(function(x){ var d=el("div","gfask-al "+(x.nivel==="aviso"?"aviso":""),null); d.textContent=x.txt; alerts.appendChild(d); }); }
+  function refreshBadge(){ var a=alertList(); var b=document.getElementById("gfask-badge"); if(b){ if(a.length){ b.textContent=a.length; b.style.display="flex"; } else { b.style.display="none"; } } }
 
   function loadSet(){
     var cfg=(typeof window.gfAutoCfg==="function")?window.gfAutoCfg():{};
     set.querySelectorAll("[data-auto]").forEach(function(c){ c.checked=!!cfg[c.dataset.auto]; });
     set.querySelectorAll("[data-autonum]").forEach(function(i){ i.value=cfg[i.dataset.autonum]!=null?cfg[i.dataset.autonum]:""; });
+    var ia=(typeof window.gfIACfg==="function")?window.gfIACfg():{};
+    var k=document.getElementById("gfia-key"); if(k) k.value=ia.key||"";
+    var m=document.getElementById("gfia-model"); if(m) m.value=ia.model||"";
+    var bs=document.getElementById("gfia-base"); if(bs) bs.value=ia.base||"";
   }
   function saveSet(){
-    if(typeof window.gfAutoSet!=="function") return;
-    var patch={};
-    set.querySelectorAll("[data-auto]").forEach(function(c){ patch[c.dataset.auto]=c.checked; });
-    set.querySelectorAll("[data-autonum]").forEach(function(i){ var v=parseInt(i.value,10); if(!isNaN(v)) patch[i.dataset.autonum]=v; });
-    window.gfAutoSet(patch); refreshAlerts(); refreshBadge();
+    if(typeof window.gfAutoSet==="function"){
+      var patch={};
+      set.querySelectorAll("[data-auto]").forEach(function(c){ patch[c.dataset.auto]=c.checked; });
+      set.querySelectorAll("[data-autonum]").forEach(function(i){ var v=parseInt(i.value,10); if(!isNaN(v)) patch[i.dataset.autonum]=v; });
+      window.gfAutoSet(patch);
+    }
+    if(typeof window.gfIASet==="function"){
+      var k=document.getElementById("gfia-key"), m=document.getElementById("gfia-model"), bs=document.getElementById("gfia-base");
+      window.gfIASet({key:(k&&k.value||"").trim(), model:(m&&m.value||"").trim(), base:(bs&&bs.value||"").trim()});
+    }
+    refreshAlerts(); refreshBadge();
   }
   set.addEventListener("change",saveSet);
 
@@ -19547,10 +19626,9 @@ setTimeout(busca,300);
   function close(){ panel.classList.remove("on"); set.classList.remove("on"); fab.style.display="flex"; refreshBadge(); }
   fab.onclick=open;
   head.addEventListener("click",function(e){ if(!e.target)return; if(e.target.id==="gfask-x")close(); if(e.target.id==="gfask-gear"){ loadSet(); set.classList.add("on"); } });
-  set.addEventListener("click",function(e){ if(e.target&&e.target.id==="gfask-setback") set.classList.remove("on"); });
+  set.addEventListener("click",function(e){ if(e.target&&e.target.id==="gfask-setback"){ saveSet(); set.classList.remove("on"); } });
   form.addEventListener("submit",function(e){ e.preventDefault(); var i=document.getElementById("gfask-in"); var q=(i.value||"").trim(); if(!q)return; i.value=""; ask(q); });
 
-  // selo de alertas no botão, atualizado de tempos em tempos (leve)
   setTimeout(refreshBadge,2500);
   setInterval(refreshBadge,30000);
 })();
