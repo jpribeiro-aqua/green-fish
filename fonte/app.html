@@ -2008,6 +2008,10 @@ function gfAskSave(m){try{localStorage.setItem(KEY+"-ask-mem",JSON.stringify(m))
 function gfNorm(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");}
 function gfCap(s){return s?s.charAt(0).toUpperCase()+s.slice(1):s;}
 function gfStrip(h){return String(h||"").replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim();}
+/* usa a MESMA lógica que o app exibe (bxReal): aplica o teto de capacidade e a biometria,
+   então os valores do assistente batem com a tela (ex.: biomassa máxima atingida). */
+function gfR(models){ try{ return bxReal(models, Date.now()); }catch(e){ return null; } }
+function gfSum(arr,f){ return (arr||[]).reduce(function(a,x){return a+(f(x)||0);},0); }
 
 /* panorama em tempo real: usa o coleta() do app (todas as abas) + linhasTab() (formatação) */
 function gfPanorama(){
@@ -2065,11 +2069,11 @@ function gfResp(q){
       let subs=[]; try{ const bp=bioParams(); subs=gfExpand(g.t,{...g.g},dashState.p,bp.rit,bp.mort); }catch(e){ subs=[]; }
       const q0=(g.g&&g.g.q)||1;
       if(idx<0||idx>=q0) return g.nome+" tem "+q0+" "+tipo+"(s). Escolha de 1 a "+q0+".";
-      if(subs.length>1){ const s=subs[idx].at(now);
-        return g.nome+" · "+gfCap(tipo)+" "+(idx+1)+": "+n(s.bio,0)+" kg"+(s.on?" · "+f0(s.n)+" animais · peso médio "+n(s.n>0?s.bio/s.n*1000:0,0)+" g"+(subs[idx].harvest>now?" · despesca "+fmtD(subs[idx].harvest):""):" · sem cultivo ativo")+".";
+      if(subs.length>1){ const R=gfR(subs), x=R&&R.G&&R.G[idx]; const bio=x?x.bio:0, nn=x?x.n:0, ww=x?x.w:0, on=nn>0;
+        return g.nome+" · "+gfCap(tipo)+" "+(idx+1)+": "+n(bio,0)+" kg"+(on?" · "+f0(nn)+" animais · peso médio "+n(ww,0)+" g"+(x&&x.real?" (no limite da capacidade)":"")+(subs[idx].harvest>now?" · despesca "+fmtD(subs[idx].harvest):""):" · sem cultivo ativo")+".";
       }
-      const s=g.at(now), fr=1/q0;
-      return g.nome+" · "+gfCap(tipo)+" "+(idx+1)+": "+n(s.bio*fr,0)+" kg"+(s.on?" · "+f0(s.n*fr)+" animais · peso médio "+n(s.n>0?s.bio/s.n*1000:0,0)+" g":" · sem cultivo ativo")+". (Todos os "+tipo+"s deste grupo estão iguais — toque em “Individualizar” na aba Biomassa para dados próprios.)";
+      const R=gfR([g]), gx=R&&R.G&&R.G[0], fr=1/q0; const bio=(gx?gx.bio:0)*fr, nn=(gx?gx.n:0)*fr, ww=gx?gx.w:0;
+      return g.nome+" · "+gfCap(tipo)+" "+(idx+1)+": "+n(bio,0)+" kg"+(nn>0?" · "+f0(nn)+" animais · peso médio "+n(ww,0)+" g"+(gx&&gx.real?" (no limite da capacidade)":""):" · sem cultivo ativo")+". (Todos os "+tipo+"s deste grupo estão iguais — toque em “Individualizar” na aba Biomassa para dados próprios.)";
     }
 
     // ===== LISTA POR TANQUE / VIVEIRO (cada tanque, todos os tanques, por tanque, dos tanques) =====
@@ -2085,11 +2089,12 @@ function gfResp(q){
         const q0=(g.g&&g.g.q)||1, uni=/^\s*viv/i.test(g.nome)?"Viveiro":"Tanque";
         let subs=[]; try{ subs=gfExpand(g.t,{...g.g},dashState.p,bp.rit,bp.mort); }catch(e){ subs=[]; }
         if(subs.length>1){
-          subs.forEach((sm,i)=>{ const s=sm.at(now); linhas.push(g.nome+" · "+uni+" "+(i+1)+": "+n(s.bio,0)+" kg"+(s.on?" · "+f0(s.n)+" animais · "+n(s.n>0?s.bio/s.n*1000:0,0)+" g":" · sem cultivo")); });
+          const R=gfR(subs), G=(R&&R.G)||[];
+          G.forEach((x,i)=>{ linhas.push(g.nome+" · "+uni+" "+(i+1)+": "+n(x.bio,0)+" kg"+(x.n>0?" · "+f0(x.n)+" animais · "+n(x.w,0)+" g"+(x.real?" (no limite)":""):" · sem cultivo")); });
         } else {
           if(q0>1) temIguais=true;
-          const s=g.at(now), fr=1/q0;
-          linhas.push(g.nome+": "+f0(q0)+" "+uni.toLowerCase()+(q0>1?"s":"")+" de "+n(s.bio*fr,0)+" kg cada"+(s.on?" ("+f0(s.n*fr)+" animais · "+n(s.n>0?s.bio/s.n*1000:0,0)+" g por "+uni.toLowerCase()+")":"")+(q0>1?" — todos iguais":""));
+          const R=gfR([g]), x=R&&R.G&&R.G[0], fr=1/q0; const bio=(x?x.bio:0)*fr, nn=(x?x.n:0)*fr, ww=x?x.w:0;
+          linhas.push(g.nome+": "+f0(q0)+" "+uni.toLowerCase()+(q0>1?"s":"")+" de "+n(bio,0)+" kg cada"+(nn>0?" ("+f0(nn)+" animais · "+n(ww,0)+" g por "+uni.toLowerCase()+")":"")+(x&&x.real?" — no limite da capacidade":(q0>1?" — todos iguais":"")));
         }
       });
       const MAX=30; let corpo=linhas.slice(0,MAX).join("\n• "); if(linhas.length>MAX) corpo+="\n• …(+"+(linhas.length-MAX)+" linhas)";
