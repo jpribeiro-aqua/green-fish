@@ -333,6 +333,10 @@ table.tp-prev td{font:11px var(--f-mono);padding:3px 6px}
 .ctl[hidden]{display:none}
 .inp.off{opacity:.55}.inp input:disabled{cursor:not-allowed}
 table.lot input[data-lk="alvo"]{min-width:112px}
+.lot tr.gf-trow td{background:rgba(0,120,90,.06)}
+.lot tr.gf-trow td.gf-tsub{padding-left:20px;font-size:12px;opacity:.85}
+.lot tr.gf-trow td.gf-tsp{font-size:12px;opacity:.7}
+.gf-ind{margin-left:8px;font-size:11px;white-space:nowrap;cursor:pointer}
 /* ---------- camarão por fases ---------- */
 .shsel{display:block;margin-top:4px;min-width:220px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:500 14px var(--f-body);padding:7px 8px}
 .shh{display:block;font-size:11px;color:var(--muted);max-width:200px}
@@ -1976,6 +1980,18 @@ function lotModel(t,g,p,rit,mort){
   if(ok&&cap>0)for(let ms=start;ms<harvest;ms+=DAY){if(at(ms).bio>=cap){dmAt=ms;break}}
   return {t,g,sp,L,start,w0,alvo,nT,nDef,ok,errs,harvest,cap,at,val,dmAt,adj,cal,at0,harvest0,atras,desp,rOv,rOvF};
 }
+function gfExpand(t,g,p,rit,mort){
+  const L=lotOf(t);
+  if(!L.ind||!(g.q>1)) return [lotModel(t,{...g},p,rit,mort)];
+  const nm=label(t),out=[];
+  for(let i=0;i<g.q;i++){
+    const tk=(L.tks&&L.tks[i])||{},pk=k=>{const v=tk[k];return (v!=null&&String(v).trim()!=="")?v:L[k]};
+    const sL={sp:L.sp,date:pk("date"),w0:pk("w0"),n:pk("n"),alvo:(tk.alvo!=null&&String(tk.alvo).trim()!=="")?tk.alvo:L.alvo,ftr:L.ftr,fadj:L.fadj};
+    const sT={id:String(t.id)+"#t"+i,c:t.c,lot:sL,_nome:nm+" · Tanque "+(i+1),_pi:t.id,_ti:i};
+    out.push(lotModel(sT,{name:g.name,c:g.c,q:1,v:g.v,vol:g.v,dm:g.dm,sp:g.sp},p,rit,mort));
+  }
+  return out;
+}
 
 /* ---------- Arraçoamento: tabela por fase e tamanho ---------- */
 // ate = peso médio (g) em que a fase termina; pbs = proteínas recomendadas; pv = faixa de % da biomassa/dia; pvd = valor padrão;
@@ -2126,12 +2142,12 @@ function drawBioEditor(){
   box.innerHTML=`<div class="scroll"><table class="lot"><thead><tr><th>Grupo</th><th>Espécie</th><th>Povoamento</th><th>Peso inicial<small>g</small></th><th>${tanks.some(t=>t.lot&&t.lot.sp==="camarao")?"Animais":"Peixes"} por tanque<small>un.</small></th><th>Peso de despesca<small>g</small></th></tr></thead><tbody>${tanks.map((t,i)=>{
     const L=lotOf(t),g=groups[i]||{v:0,q:0},sp=SPECIES[L.sp]||SPECIES.tilapia,alvo=L.alvo.trim()===""?sp.alvo:parse(L.alvo);
     const nDef=g.v>0&&alvo>0?fl((g.dm??p.DM)*g.v/(alvo/1000)):"";
-    return `<tr data-i="${i}"><td class="g"><b><i class="sw" style="background:${t.c<MAXC?`var(--c${t.c+1})`:"var(--c-other)"}"></i> ${esc(label(t))}</b><small>${f0(g.q)} × ${n(g.v)} m³</small></td>
+    return `<tr data-i="${i}"><td class="g"><b><i class="sw" style="background:${t.c<MAXC?`var(--c${t.c+1})`:"var(--c-other)"}"></i> ${esc(label(t))}</b><small>${f0(g.q)} × ${n(g.v)} m³</small>${g.q>1?`<button type="button" class="linkbtn gf-ind" data-tkind="${i}">${L.ind?"⊟ Agrupar":"⊞ Individualizar"}</button>`:""}</td>
       <td><select id="lot-${t.id}-sp" data-lk="sp" aria-label="Espécie de ${esc(label(t))}">${Object.entries(SPECIES).map(([k,s])=>`<option value="${k}"${k===L.sp?" selected":""}>${s.name}</option>`).join("")}</select></td>
       <td><input id="lot-${t.id}-date" data-lk="date" type="date" value="${esc(L.date)}" aria-label="Data de povoamento de ${esc(label(t))}"></td>
       <td><input id="lot-${t.id}-w0" data-lk="w0" inputmode="decimal" value="${esc(L.w0)}"${L.sp==="camarao"?' list="sh-w0"':""} aria-label="Peso inicial de ${esc(label(t))}">${L.sp==="camarao"?`<small class="shph" data-shph="w0">${shTag(parse(L.w0))}</small>`:""}</td>
       <td><input id="lot-${t.id}-n" data-lk="n" inputmode="numeric" value="${esc(L.n)}" placeholder="${nDef===""?"":f0(nDef)}" aria-label="Peixes por tanque de ${esc(label(t))}"></td>
-      <td><input id="lot-${t.id}-alvo" data-lk="alvo" inputmode="decimal" value="${esc(L.alvo)}" placeholder="padrão ${f0(sp.alvo)}" title="Em branco usa o padrão da espécie. Digite outro peso para mudar só este grupo." aria-label="Peso de despesca de ${esc(label(t))}"${L.sp==="camarao"?' list="sh-alvo"':""}>${L.sp==="camarao"?`<small class="shph" data-shph="alvo">${shTag(alvo)}</small>`:""}</td></tr>`}).join("")}</tbody></table></div>${tanks.some(x=>x.lot&&x.lot.sp==="camarao")?SH_LISTS:""}
+      <td><input id="lot-${t.id}-alvo" data-lk="alvo" inputmode="decimal" value="${esc(L.alvo)}" placeholder="padrão ${f0(sp.alvo)}" title="Em branco usa o padrão da espécie. Digite outro peso para mudar só este grupo." aria-label="Peso de despesca de ${esc(label(t))}"${L.sp==="camarao"?' list="sh-alvo"':""}>${L.sp==="camarao"?`<small class="shph" data-shph="alvo">${shTag(alvo)}</small>`:""}</td></tr>${(L.ind&&g.q>1)?Array.from({length:g.q},(_,k)=>{const tk=(L.tks&&L.tks[k])||{};return `<tr data-i="${i}" class="gf-trow"><td class="g gf-tsub"><b>Tanque ${k+1}</b><small>${n(g.v)} m³</small></td><td class="gf-tsp">${esc(sp.name)}</td><td><input id="tk-${t.id}-${k}-date" data-tkf="date" data-tki="${k}" type="date" value="${esc(tk.date||"")}" aria-label="Povoamento do tanque ${k+1}"></td><td><input id="tk-${t.id}-${k}-w0" data-tkf="w0" data-tki="${k}" inputmode="decimal" value="${esc(tk.w0||"")}" placeholder="${esc(L.w0)}" aria-label="Peso inicial do tanque ${k+1}"></td><td><input id="tk-${t.id}-${k}-n" data-tkf="n" data-tki="${k}" inputmode="numeric" value="${esc(tk.n||"")}" placeholder="${esc(L.n||(nDef===""?"":f0(nDef)))}" aria-label="Animais do tanque ${k+1}"></td><td><input id="tk-${t.id}-${k}-alvo" data-tkf="alvo" data-tki="${k}" inputmode="decimal" value="${esc(tk.alvo||"")}" placeholder="${esc(L.alvo||("padrão "+f0(sp.alvo)))}" aria-label="Despesca do tanque ${k+1}"></td></tr>`}).join(""):""}</td></tr>`}).join("")}</tbody></table></div>${tanks.some(x=>x.lot&&x.lot.sp==="camarao")?SH_LISTS:""}
     <div class="card-foot">Campo de peixes em branco: usa a lotação que atinge a densidade máxima (DM) no peso de despesca. Peso de despesca: digite o peso de cada grupo; em branco, usa o padrão da espécie, ${f0(SPECIES.tilapia.alvo)} g para tilápia, ${f0(SPECIES.tambaqui.alvo)} g para tambaqui e ${f0(SPECIES.camarao.alvo)} g para camarão.${tanks.some(x=>x.lot&&x.lot.sp==="camarao")?` Camarão: abaixo de cada peso aparece a fase de cultivo (pós-larva, berçário, juvenil, engorda, despesca) e, a partir de 5 g, a contagem comercial em peças por kg; clique no campo para ver valores de referência.`:""}</div>`;
   document.getElementById("bio-ref").value=isoD(new Date(bioRef??Date.now()));
   document.getElementById("bio-rit").value=bioRitmo;document.getElementById("bio-mort").value=bioMort;
@@ -2330,7 +2346,7 @@ function drawBio(){
   const bp=bioParams();
   document.getElementById("bio-rit").parentElement.classList.toggle("bad",!bp.okR);
   document.getElementById("bio-mort").parentElement.classList.toggle("bad",!bp.okM);
-  const models=tanks.map((t,i)=>groups[i]?lotModel(t,{...groups[i]},p,bp.rit,bp.mort):null).filter(Boolean).map(m=>({...m,color:m.t.c<MAXC?`var(--c${m.t.c+1})`:"var(--c-other)",name:label(m.t)}));
+  const models=tanks.flatMap((t,i)=>groups[i]?gfExpand(t,{...groups[i]},p,bp.rit,bp.mort):[]).map(m=>({...m,color:m.t.c<MAXC?`var(--c${m.t.c+1})`:"var(--c-other)",name:(m.t&&m.t._nome)||label(m.t)}));
   // destaca campos inválidos do editor
   models.forEach(m=>{const row=document.querySelector(`#lots tr[data-i="${tanks.indexOf(m.t)}"]`);if(!row)return;
     const bad={date:m.start===null,w0:!(m.w0>0),alvo:!(m.alvo>0)||(m.w0>0&&m.alvo<=m.w0),n:!(Number.isInteger(m.nT)&&m.nT>=0)};
@@ -2457,6 +2473,7 @@ bioEl.addEventListener("input",e=>{
   if(el.dataset.ft){const i=+el.closest("tr").dataset.r,T=FEEDT[feedSp]||(FEEDT[feedSp]={}),o=T[i]||(T[i]={});o[el.dataset.ft]=el.value;keep();return}
   if(el.dataset.pk){const L=planOf(lotOf(tanks[grpI(+el.closest("tr").dataset.i)]));L[el.dataset.pk]=el.value;
     const id=el.id,pos=el.selectionStart;save();drawBio();const ne=document.getElementById(id);if(ne){ne.focus();try{ne.setSelectionRange(pos,pos)}catch(_){}}return}
+  if(el.dataset.tkf){const i=grpI(+el.closest("tr").dataset.i),k=+el.dataset.tki,Lk=lotOf(tanks[i]);if(!Array.isArray(Lk.tks))Lk.tks=[];while(Lk.tks.length<=k)Lk.tks.push({});(Lk.tks[k]||(Lk.tks[k]={}))[el.dataset.tkf]=el.value;keep();return}
   if(el.dataset.lk){const i=grpI(+el.closest("tr").dataset.i);lotOf(tanks[i])[el.dataset.lk]=el.value;
     if(el.dataset.lk==="sp"||el.dataset.lk==="alvo"){const t=tanks[i],sp=SPECIES[t.lot.sp],alvo=t.lot.alvo.trim()===""?sp.alvo:parse(t.lot.alvo),g=dashState.groups[window.__grpIdx?window.__grpIdx.indexOf(i):i];
       const nIn=el.closest("tr").querySelector('[data-lk="n"]'),aIn=el.closest("tr").querySelector('[data-lk="alvo"]');
@@ -2468,6 +2485,7 @@ bioEl.addEventListener("input",e=>{
   if(el.id==="bio-mort"){bioMort=el.value;save();drawBio()}
 });
 bioEl.addEventListener("click",e=>{
+  const _ti=e.target.closest("[data-tkind]");if(_ti){e.preventDefault();const i=grpI(+_ti.dataset.tkind),L=lotOf(tanks[i]);L.ind=!L.ind;if(L.ind&&!Array.isArray(L.tks))L.tks=[];save();render();return}
   const jb=e.target.closest("[data-jr]");if(jb){jrSel=+jb.dataset.jr;drawBio();return}
   const br=e.target.closest("[data-bx-rit]");if(br){e.preventDefault();e.stopPropagation();bioRitmo=br.dataset.bxRit;const ri=document.getElementById("bio-rit");if(ri)ri.value=bioRitmo;save();drawBio();return}
   const fm=e.target.closest("[data-fm]");if(fm){feedMet=fm.dataset.fm;save();drawBio();return}
@@ -2697,8 +2715,8 @@ const trOf=(m,fr)=>{const v=parse(m.L.ftr||"");return (m.L.ftr||"").trim()!==""&
 function feedModels(){
   if(!dashState||!dashState.ok) return null;
   const {p,groups}=dashState,bp=bioParams();
-  return tanks.map((t,i)=>groups[i]?lotModel(t,{...groups[i]},p,bp.rit,bp.mort):null).filter(Boolean)
-    .map(m=>({...m,color:m.t.c<MAXC?`var(--c${m.t.c+1})`:"var(--c-other)",name:label(m.t)}));
+  return tanks.flatMap((t,i)=>groups[i]?gfExpand(t,{...groups[i]},p,bp.rit,bp.mort):[])
+    .map(m=>({...m,color:m.t.c<MAXC?`var(--c${m.t.c+1})`:"var(--c-other)",name:(m.t&&m.t._nome)||label(m.t)}));
 }
 /* v175: os modelos de ração/biomassa eram recalculados várias vezes seguidas (uma por unidade, a cada tecla): guarda por 1,5 s enquanto nada muda */
 {const fm0=feedModels;let mk=null,mv=null,mt=0;feedModels=function(){let tk="";try{tk=JSON.stringify(tanks)+"|"+((window.__gfLSk||{})["greenfish-biometria-v1"]||0)}catch(e){}const now=Date.now();
