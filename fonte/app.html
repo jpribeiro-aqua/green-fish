@@ -2220,6 +2220,10 @@ function gfResp(q){
 window.gfAsk=gfResp;
 window.gfAskMemGet=gfAskMem;
 
+/* Individualizar/Agrupar TODOS os grupos de uma vez (botão global da aba Biomassa) */
+window.gfIndTodos=function(on){ try{ (tanks||[]).forEach(function(t){ var L=lotOf(t); if(on){ L.ind=true; if(!Array.isArray(L.tks)) L.tks=[]; } else { L.ind=false; } }); save(); render(); }catch(e){} };
+window.gfIndEstado=function(){ try{ var tot=0,ind=0; (tanks||[]).forEach(function(t){ var L=lotOf(t), q=(t&&t.q!=null)?parseInt(t.q,10):1; if(q>1){ tot++; if(L.ind) ind++; } }); return {tot:tot,ind:ind}; }catch(e){ return {tot:0,ind:0}; } };
+
 /* v392 (Fase 2): automações com autorização — tudo nasce DESLIGADO e, uma vez ligado,
    FICA ligado até o dono desligar (config persistida em KEY+"-auto"). Só avisam. */
 function gfAutoCfg(){ try{return Object.assign({cap:false,desp:false,agua:false,capPct:85,despDias:7}, JSON.parse(localStorage.getItem(KEY+"-auto")||"{}"));}catch(e){return {cap:false,desp:false,agua:false,capPct:85,despDias:7};} }
@@ -19673,6 +19677,42 @@ setTimeout(busca,300);
 
   setTimeout(refreshBadge,2500);
   setInterval(refreshBadge,30000);
+})();
+</script>
+
+<script>
+/* v398: botão global "Individualizar/Agrupar todos os tanques" fixo no topo da aba
+   Biomassa total — visível em qualquer sub-aba/seção. Usa window.gfIndTodos/gfIndEstado. */
+(function(){
+  if(window.__gfIndBtn) return; window.__gfIndBtn=1;
+  var CSS="#gf-indall-bar{position:sticky;top:0;z-index:60;display:flex;justify-content:flex-end;gap:8px;padding:6px 0;margin:0 0 4px;background:var(--bg,#0e3b2e)}"+
+  "#gf-indall{background:var(--accent-soft,rgba(31,201,138,.16));border:1px solid var(--accent,#1fc98a);color:var(--accent,#1fc98a);border-radius:12px;padding:7px 13px;font:600 13px system-ui,sans-serif;cursor:pointer;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.12)}"+
+  "#gf-indall:active{transform:scale(.98)}";
+  var st=document.createElement("style"); st.textContent=CSS; document.head.appendChild(st);
+  function estado(){ try{ return window.gfIndEstado?window.gfIndEstado():{tot:0,ind:0}; }catch(e){ return {tot:0,ind:0}; } }
+  function upd(){
+    var bar=document.getElementById("gf-indall-bar"); if(!bar) return;
+    var e=estado(), btn=document.getElementById("gf-indall");
+    if(e.tot<=0){ bar.style.display="none"; return; }
+    bar.style.display="flex";
+    if(btn){ var all=e.ind>=e.tot; btn.textContent=all?"⊟ Agrupar todos os tanques":"⊞ Individualizar todos os tanques"; }
+  }
+  function ensure(){
+    var vb=document.getElementById("view-bio"); if(!vb){ return; }
+    if(vb.hidden){ var b0=document.getElementById("gf-indall-bar"); if(b0) b0.style.display="none"; return; }
+    var bar=document.getElementById("gf-indall-bar");
+    if(!bar){
+      bar=document.createElement("div"); bar.id="gf-indall-bar";
+      var btn=document.createElement("button"); btn.id="gf-indall"; btn.type="button";
+      btn.onclick=function(){ var e=estado(); var on=!(e.tot>0&&e.ind>=e.tot); try{ window.gfIndTodos&&window.gfIndTodos(on); }catch(err){} setTimeout(upd,60); };
+      bar.appendChild(btn);
+    }
+    // sempre reposiciona como 1º filho do view-bio (sobrevive aos re-renders internos)
+    if(vb.firstChild!==bar) vb.insertBefore(bar, vb.firstChild);
+    upd();
+  }
+  setInterval(ensure, 1000);
+  if(document.readyState!=="loading") ensure(); else document.addEventListener("DOMContentLoaded", ensure);
 })();
 </script>
 
