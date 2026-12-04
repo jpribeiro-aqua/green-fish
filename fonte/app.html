@@ -2068,6 +2068,28 @@ function gfResp(q){
 window.gfAsk=gfResp;
 window.gfAskMemGet=gfAskMem;
 
+/* v392 (Fase 2): automações com autorização do dono — tudo nasce DESLIGADO.
+   Só avisam (não alteram dados). Config em KEY+"-auto". Exposto em window.gfAuto. */
+function gfAutoCfg(){ try{return Object.assign({cap:false,desp:false,agua:false,capPct:85,despDias:7}, JSON.parse(localStorage.getItem(KEY+"-auto")||"{}"));}catch(e){return {cap:false,desp:false,agua:false,capPct:85,despDias:7};} }
+function gfAutoSet(c){ try{localStorage.setItem(KEY+"-auto",JSON.stringify(gfAutoCfg())); localStorage.setItem(KEY+"-auto",JSON.stringify(Object.assign(gfAutoCfg(),c)));}catch(e){} }
+function gfAutoCheck(){
+  const out=[]; let cfg; try{cfg=gfAutoCfg();}catch(e){return out;}
+  if(!cfg.cap&&!cfg.desp&&!cfg.agua) return out;
+  const now=Date.now(); const ms=gfModels(); if(!ms) return out;
+  try{
+    if(cfg.cap){ const lim=(cfg.capPct||85)/100;
+      ms.forEach(m=>{ if(!m.ok||!m.cap) return; const s=m.at(now); if(!s.on) return; const occ=s.bio/m.cap;
+        if(occ>=lim) out.push({tipo:"cap",nivel:occ>=1?"alto":"aviso",txt:"⚠️ "+m.nome+" em "+n(occ*100,0)+"% da capacidade"+(occ>=1?" — no limite":"")+"."}); }); }
+    if(cfg.desp){ const lim=(cfg.despDias||7);
+      ms.forEach(m=>{ if(!m.ok||!m.harvest) return; const dias=(m.harvest-now)/86400000;
+        if(dias>=0&&dias<=lim) out.push({tipo:"desp",nivel:"aviso",txt:"📅 "+m.nome+": despesca em "+Math.ceil(dias)+" dia(s) ("+fmtD(m.harvest)+")."});
+        else if(dias<0&&!m.desp) out.push({tipo:"desp",nivel:"alto",txt:"📅 "+m.nome+": passou do ponto de despesca ("+fmtD(m.harvest)+")."}); }); }
+    if(cfg.agua){ let A=null; try{A=bxAgua();}catch(e){} if(A&&A.crit) out.push({tipo:"agua",nivel:"alto",txt:"💧 Água: "+A.crit+" leitura(s) crítica(s) no AquaNictemeral."}); }
+  }catch(e){}
+  return out;
+}
+window.gfAuto=gfAutoCheck; window.gfAutoCfg=gfAutoCfg; window.gfAutoSet=gfAutoSet;
+
 
 /* ---------- Arraçoamento: tabela por fase e tamanho ---------- */
 // ate = peso médio (g) em que a fase termina; pbs = proteínas recomendadas; pv = faixa de % da biomassa/dia; pvd = valor padrão;
@@ -19371,19 +19393,26 @@ setTimeout(busca,300);
 })();
 </script>
 <script>
-/* v391: UI do assistente "Pergunte ao AuFish" — botão flutuante + painel de chat.
-   Usa window.gfAsk (a lógica roda dentro do app). Módulo independente. */
+/* v391+v392: UI do assistente "Pergunte ao AuFish" + Automações (Fase 2).
+   Usa window.gfAsk (perguntas) e window.gfAuto/gfAutoCfg/gfAutoSet (automações).
+   Tudo roda no app; automações nascem DESLIGADAS. Módulo independente. */
 (function(){
   if(window.__gfAskUI) return; window.__gfAskUI=1;
-  function el(tag,cls,html){const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e;}
-  const st=document.createElement("style");
+  function el(tag,cls,html){var e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e;}
+  var st=document.createElement("style");
   st.textContent=
   "#gfask-fab{position:fixed;right:16px;bottom:16px;z-index:9998;background:linear-gradient(135deg,#0b7a56,#1fc98a);color:#fff;border:none;border-radius:28px;height:52px;padding:0 18px;font:600 15px system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer;display:flex;align-items:center;gap:8px}"+
   "#gfask-fab:active{transform:scale(.97)}"+
-  "#gfask-panel{position:fixed;right:16px;bottom:16px;z-index:9999;width:min(380px,calc(100vw - 32px));height:min(560px,calc(100vh - 32px));background:#0e3b2e;color:#eafff5;border:1px solid rgba(255,255,255,.12);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.4);display:none;flex-direction:column;overflow:hidden}"+
+  "#gfask-badge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;border-radius:10px;background:#e4572e;color:#fff;font:700 12px system-ui,sans-serif;display:none;align-items:center;justify-content:center;padding:0 5px;box-shadow:0 2px 6px rgba(0,0,0,.3)}"+
+  "#gfask-panel{position:fixed;right:16px;bottom:16px;z-index:9999;width:min(390px,calc(100vw - 32px));height:min(580px,calc(100vh - 32px));background:#0e3b2e;color:#eafff5;border:1px solid rgba(255,255,255,.12);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.4);display:none;flex-direction:column;overflow:hidden}"+
   "#gfask-panel.on{display:flex}"+
-  "#gfask-head{background:linear-gradient(135deg,#0b7a56,#1fc98a);color:#fff;padding:12px 14px;font:700 15px system-ui,sans-serif;display:flex;align-items:center;justify-content:space-between}"+
-  "#gfask-head button{background:transparent;border:none;color:#fff;font-size:22px;cursor:pointer;line-height:1}"+
+  "#gfask-head{background:linear-gradient(135deg,#0b7a56,#1fc98a);color:#fff;padding:12px 14px;font:700 15px system-ui,sans-serif;display:flex;align-items:center;gap:8px}"+
+  "#gfask-head .t{flex:1}"+
+  "#gfask-head button{background:transparent;border:none;color:#fff;font-size:20px;cursor:pointer;line-height:1;padding:2px 4px}"+
+  "#gfask-alerts{display:flex;flex-direction:column;gap:6px;padding:0 12px}"+
+  "#gfask-alerts:not(:empty){padding:10px 12px;background:rgba(228,87,46,.12);border-bottom:1px solid rgba(255,255,255,.08)}"+
+  ".gfask-al{font:13px/1.4 system-ui,sans-serif;background:rgba(255,255,255,.08);border-left:3px solid #e4572e;border-radius:8px;padding:7px 10px}"+
+  ".gfask-al.aviso{border-left-color:#e3b23c}"+
   "#gfask-msgs{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;background:rgba(0,0,0,.14)}"+
   ".gfask-b{max-width:85%;padding:9px 12px;border-radius:14px;font:14px/1.45 system-ui,sans-serif;white-space:pre-wrap;word-wrap:break-word}"+
   ".gfask-u{align-self:flex-end;background:#1fc98a;color:#07281e;border-bottom-right-radius:4px}"+
@@ -19392,27 +19421,85 @@ setTimeout(busca,300);
   "#gfask-in{flex:1;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:12px;color:inherit;padding:9px 11px;font:14px system-ui,sans-serif;outline:none}"+
   "#gfask-send{background:#1fc98a;color:#07281e;border:none;border-radius:12px;padding:0 14px;font:600 16px system-ui,sans-serif;cursor:pointer}"+
   ".gfask-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}"+
-  ".gfask-chip{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);color:inherit;border-radius:14px;padding:5px 10px;font:12px system-ui,sans-serif;cursor:pointer}";
+  ".gfask-chip{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);color:inherit;border-radius:14px;padding:5px 10px;font:12px system-ui,sans-serif;cursor:pointer}"+
+  "#gfask-set{position:absolute;inset:0;background:#0e3b2e;z-index:2;display:none;flex-direction:column;overflow:auto}"+
+  "#gfask-set.on{display:flex}"+
+  "#gfask-set .body{padding:14px;display:flex;flex-direction:column;gap:14px}"+
+  ".gfset-row{display:flex;align-items:flex-start;gap:10px}"+
+  ".gfset-row .txt{flex:1;font:13px/1.4 system-ui,sans-serif}"+
+  ".gfset-row .txt small{opacity:.7;display:block;margin-top:2px}"+
+  ".gfset-sw{appearance:none;width:42px;height:24px;border-radius:12px;background:rgba(255,255,255,.2);position:relative;cursor:pointer;flex:none;transition:.15s}"+
+  ".gfset-sw:checked{background:#1fc98a}"+
+  ".gfset-sw::after{content:'';position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.15s}"+
+  ".gfset-sw:checked::after{left:20px}"+
+  ".gfset-num{width:64px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:inherit;padding:5px 7px;font:13px system-ui,sans-serif}"+
+  ".gfset-note{font:12px/1.5 system-ui,sans-serif;opacity:.75;background:rgba(255,255,255,.06);border-radius:10px;padding:10px}";
   document.head.appendChild(st);
-  const fab=el("button",null,"🐟 Pergunte"); fab.id="gfask-fab";
-  const panel=el("div"); panel.id="gfask-panel";
-  const head=el("div",null,"🐟 Pergunte ao AuFish <button id='gfask-x' aria-label='Fechar'>×</button>"); head.id="gfask-head";
-  const msgs=el("div"); msgs.id="gfask-msgs";
-  const form=el("form"); form.id="gfask-form";
+
+  var fab=el("button",null,"🐟 Pergunte<span id='gfask-badge'></span>"); fab.id="gfask-fab";
+  var panel=el("div"); panel.id="gfask-panel";
+  var head=el("div",null,"<span class='t'>🐟 Pergunte ao AuFish</span><button id='gfask-gear' title='Automações' aria-label='Automações'>⚙️</button><button id='gfask-x' title='Fechar' aria-label='Fechar'>×</button>"); head.id="gfask-head";
+  var alerts=el("div"); alerts.id="gfask-alerts";
+  var msgs=el("div"); msgs.id="gfask-msgs";
+  var form=el("form"); form.id="gfask-form";
   form.innerHTML="<input id='gfask-in' placeholder='Pergunte sobre o cultivo…' autocomplete='off'><button id='gfask-send' type='submit'>➤</button>";
-  panel.appendChild(head); panel.appendChild(msgs); panel.appendChild(form);
+  // painel de automações
+  var set=el("div"); set.id="gfask-set";
+  set.innerHTML=
+   "<div id='gfask-sethead' style='background:linear-gradient(135deg,#0b7a56,#1fc98a);color:#fff;padding:12px 14px;font:700 15px system-ui,sans-serif;display:flex;align-items:center;gap:8px'><span style='flex:1'>⚙️ Automações</span><button id='gfask-setback' style='background:transparent;border:none;color:#fff;font-size:20px;cursor:pointer'>←</button></div>"+
+   "<div class='body'>"+
+   "<div class='gfset-note'>Tudo começa <b>desligado</b>. Ligue só o que você quiser. Estas automações <b>apenas avisam</b> — não mudam seus dados nem criam ordens. A decisão é sua.</div>"+
+   "<div class='gfset-row'><div class='txt'>Alertar quando um tanque chega perto da <b>capacidade</b><small>Avisa ao atingir o limite que você definir.</small></div><input type='checkbox' class='gfset-sw' data-auto='cap'></div>"+
+   "<div class='gfset-row'><div class='txt'>Limite de capacidade<small>% da biomassa máxima para disparar o alerta.</small></div><input type='number' class='gfset-num' data-autonum='capPct' min='50' max='100'></div>"+
+   "<div class='gfset-row'><div class='txt'>Avisar <b>despesca próxima</b><small>Avisa quando faltam poucos dias para o ponto de abate.</small></div><input type='checkbox' class='gfset-sw' data-auto='desp'></div>"+
+   "<div class='gfset-row'><div class='txt'>Antecedência (dias)<small>Com quantos dias de antecedência avisar.</small></div><input type='number' class='gfset-num' data-autonum='despDias' min='1' max='60'></div>"+
+   "<div class='gfset-row'><div class='txt'>Alertar <b>água crítica</b><small>Avisa quando o AquaNictemeral registra leituras críticas.</small></div><input type='checkbox' class='gfset-sw' data-auto='agua'></div>"+
+   "</div>";
+  panel.appendChild(head); panel.appendChild(alerts); panel.appendChild(msgs); panel.appendChild(form); panel.appendChild(set);
   document.body.appendChild(fab); document.body.appendChild(panel);
-  function add(txt,who){const b=el("div","gfask-b "+(who==="u"?"gfask-u":"gfask-a"),null);b.textContent=txt;msgs.appendChild(b);msgs.scrollTop=msgs.scrollHeight;return b;}
-  function ask(q){ add(q,"u"); const a=(typeof window.gfAsk==="function")?window.gfAsk(q):"O app ainda está carregando. Tente de novo em instantes."; setTimeout(function(){add(a,"a");},120); }
-  const w=add("Oi! Sou o assistente do AuFish. Respondo sobre o seu cultivo em tempo real. Toque numa sugestão ou escreva sua pergunta:","a");
-  const chips=el("div","gfask-chips",null);
+
+  function add(txt,who){var b=el("div","gfask-b "+(who==="u"?"gfask-u":"gfask-a"),null);b.textContent=txt;msgs.appendChild(b);msgs.scrollTop=msgs.scrollHeight;return b;}
+  function ask(q){ add(q,"u"); var a=(typeof window.gfAsk==="function")?window.gfAsk(q):"O app ainda está carregando. Tente de novo em instantes."; setTimeout(function(){add(a,"a");},120); }
+
+  var w=add("Oi! Sou o assistente do AuFish. Respondo sobre o seu cultivo em tempo real. Toque numa sugestão ou escreva sua pergunta:","a");
+  var chips=el("div","gfask-chips",null);
   ["Qual a biomassa agora?","Quanto de ração hoje?","Quando despesco?","Algum tanque estourou?","Como está a água?"].forEach(function(c){var b=el("button","gfask-chip",null);b.type="button";b.textContent=c;b.onclick=function(){ask(c);};chips.appendChild(b);});
   w.appendChild(chips);
-  function open(){panel.classList.add("on");fab.style.display="none";setTimeout(function(){var i=document.getElementById("gfask-in");if(i)i.focus();},80);}
-  function close(){panel.classList.remove("on");fab.style.display="flex";}
+
+  function alertList(){ try{ return (typeof window.gfAuto==="function")?window.gfAuto():[]; }catch(e){ return []; } }
+  function refreshAlerts(){
+    var a=alertList(); alerts.innerHTML="";
+    a.forEach(function(x){ var d=el("div","gfask-al "+(x.nivel==="aviso"?"aviso":""),null); d.textContent=x.txt; alerts.appendChild(d); });
+  }
+  function refreshBadge(){
+    var a=alertList(); var b=document.getElementById("gfask-badge");
+    if(b){ if(a.length){ b.textContent=a.length; b.style.display="flex"; } else { b.style.display="none"; } }
+  }
+
+  function loadSet(){
+    var cfg=(typeof window.gfAutoCfg==="function")?window.gfAutoCfg():{};
+    set.querySelectorAll("[data-auto]").forEach(function(c){ c.checked=!!cfg[c.dataset.auto]; });
+    set.querySelectorAll("[data-autonum]").forEach(function(i){ i.value=cfg[i.dataset.autonum]!=null?cfg[i.dataset.autonum]:""; });
+  }
+  function saveSet(){
+    if(typeof window.gfAutoSet!=="function") return;
+    var patch={};
+    set.querySelectorAll("[data-auto]").forEach(function(c){ patch[c.dataset.auto]=c.checked; });
+    set.querySelectorAll("[data-autonum]").forEach(function(i){ var v=parseInt(i.value,10); if(!isNaN(v)) patch[i.dataset.autonum]=v; });
+    window.gfAutoSet(patch); refreshAlerts(); refreshBadge();
+  }
+  set.addEventListener("change",saveSet);
+
+  function open(){ panel.classList.add("on"); fab.style.display="none"; refreshAlerts(); setTimeout(function(){var i=document.getElementById("gfask-in");if(i)i.focus();},80); }
+  function close(){ panel.classList.remove("on"); set.classList.remove("on"); fab.style.display="flex"; refreshBadge(); }
   fab.onclick=open;
-  panel.addEventListener("click",function(e){if(e.target&&e.target.id==="gfask-x")close();});
-  form.addEventListener("submit",function(e){e.preventDefault();var i=document.getElementById("gfask-in");var q=(i.value||"").trim();if(!q)return;i.value="";ask(q);});
+  head.addEventListener("click",function(e){ if(!e.target)return; if(e.target.id==="gfask-x")close(); if(e.target.id==="gfask-gear"){ loadSet(); set.classList.add("on"); } });
+  set.addEventListener("click",function(e){ if(e.target&&e.target.id==="gfask-setback") set.classList.remove("on"); });
+  form.addEventListener("submit",function(e){ e.preventDefault(); var i=document.getElementById("gfask-in"); var q=(i.value||"").trim(); if(!q)return; i.value=""; ask(q); });
+
+  // selo de alertas no botão, atualizado de tempos em tempos (leve)
+  setTimeout(refreshBadge,2500);
+  setInterval(refreshBadge,30000);
 })();
 </script>
 
