@@ -19629,6 +19629,10 @@ setTimeout(busca,300);
   "#gfask-form{display:flex;gap:6px;padding:10px;border-top:1px solid rgba(255,255,255,.1)}"+
   "#gfask-in{flex:1;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:12px;color:inherit;padding:9px 11px;font:14px system-ui,sans-serif;outline:none}"+
   "#gfask-send{background:#1fc98a;color:#07281e;border:none;border-radius:12px;padding:0 14px;font:600 16px system-ui,sans-serif;cursor:pointer}"+
+  "#gfask-mic{background:rgba(255,255,255,.1);color:#eafff5;border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:0 12px;font-size:17px;cursor:pointer}"+
+  "#gfask-mic:active{transform:scale(.95)}"+
+  "#gfask-mic.rec{background:#e4572e;color:#fff;border-color:#e4572e;animation:gfpulse 1s infinite}"+
+  "@keyframes gfpulse{0%,100%{opacity:1}50%{opacity:.5}}"+
   ".gfask-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}"+
   ".gfask-chip{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);color:inherit;border-radius:14px;padding:5px 10px;font:12px system-ui,sans-serif;cursor:pointer}"+
   "#gfask-set{position:absolute;inset:0;background:#0e3b2e;z-index:2;display:none;flex-direction:column;overflow:auto}"+
@@ -19653,7 +19657,7 @@ setTimeout(busca,300);
   var alerts=el("div"); alerts.id="gfask-alerts";
   var msgs=el("div"); msgs.id="gfask-msgs";
   var form=el("form"); form.id="gfask-form";
-  form.innerHTML="<input id='gfask-in' placeholder='Pergunte qualquer coisa do cultivo…' autocomplete='off'><button id='gfask-send' type='submit'>➤</button>";
+  form.innerHTML="<input id='gfask-in' placeholder='Pergunte qualquer coisa do cultivo…' autocomplete='off'><button id='gfask-mic' type='button' title='Falar' aria-label='Falar'>🎤</button><button id='gfask-send' type='submit'>➤</button>";
   var set=el("div"); set.id="gfask-set";
   set.innerHTML=
    "<div style='background:linear-gradient(135deg,#0b7a56,#1fc98a);color:#fff;padding:12px 14px;font:700 15px system-ui,sans-serif;display:flex;align-items:center;gap:8px'><span style='flex:1'>⚙️ Automações e IA</span><button id='gfask-setback' style='background:transparent;border:none;color:#fff;font-size:20px;cursor:pointer'>←</button></div>"+
@@ -19744,6 +19748,32 @@ setTimeout(busca,300);
   head.addEventListener("click",function(e){ if(!e.target)return; if(e.target.id==="gfask-x")close(); if(e.target.id==="gfask-gear"){ loadSet(); set.classList.add("on"); } });
   set.addEventListener("click",function(e){ if(e.target&&e.target.id==="gfask-setback"){ saveSet(); set.classList.remove("on"); } });
   form.addEventListener("submit",function(e){ e.preventDefault(); var i=document.getElementById("gfask-in"); var q=(i.value||"").trim(); if(!q)return; i.value=""; ask(q); });
+
+  // ===== ditado por voz (microfone) =====
+  (function(){
+    var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    var mic=document.getElementById("gfask-mic"); if(!mic) return;
+    if(!SR){ mic.style.display="none"; return; }
+    var rec=null, ouvindo=false, PH="Pergunte qualquer coisa do cultivo…";
+    function inp(){ return document.getElementById("gfask-in"); }
+    mic.addEventListener("click",function(){
+      if(ouvindo){ try{ rec&&rec.stop(); }catch(e){} return; }
+      try{
+        rec=new SR(); rec.lang="pt-BR"; rec.interimResults=true; rec.continuous=false; rec.maxAlternatives=1;
+        rec.onstart=function(){ ouvindo=true; mic.classList.add("rec"); var i=inp(); if(i){ i.value=""; i.placeholder="Ouvindo… pode falar"; } };
+        rec.onend=function(){ ouvindo=false; mic.classList.remove("rec"); var i=inp(); if(i)i.placeholder=PH; };
+        rec.onerror=function(ev){ ouvindo=false; mic.classList.remove("rec"); var i=inp(); if(i)i.placeholder=PH;
+          if(ev&&(ev.error==="not-allowed"||ev.error==="service-not-allowed")){ add("Pra usar o microfone, permita o acesso ao microfone deste site nas configurações do navegador.","a"); }
+          else if(ev&&ev.error==="no-speech"){ add("Não ouvi nada. Toque no 🎤 e fale de novo, por favor.","a"); } };
+        rec.onresult=function(ev){
+          var txt=""; for(var k=0;k<ev.results.length;k++){ txt+=ev.results[k][0].transcript; }
+          var i=inp(); if(i) i.value=txt;
+          if(ev.results[ev.results.length-1].isFinal){ var q=(txt||"").trim(); if(q){ if(i)i.value=""; ask(q); } }
+        };
+        rec.start();
+      }catch(e){ ouvindo=false; mic.classList.remove("rec"); }
+    });
+  })();
 
   setTimeout(refreshBadge,2500);
   setInterval(refreshBadge,30000);
