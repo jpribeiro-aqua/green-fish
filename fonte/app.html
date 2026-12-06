@@ -12854,7 +12854,7 @@ window.gfExportUI=function(box,anchor){const q=box.__q,Q=box.__Q;if(!q)return;le
   pn.addEventListener("change",e=>{const c=e.target.closest("[data-fl-id]");if(!c)return;vis[c.dataset.flId]=c.checked;grava()});
   document.addEventListener("pointerdown",e=>{if(aberto&&!pn.contains(e.target)&&e.target!==tab){aberto=false;pn.hidden=true;marca()}});
   window.addEventListener("resize",aplica);new MutationObserver(aplica).observe(document.body,{childList:true});
-  window.gfFlutuantes={mostrar:(v,id)=>{(id?[id]:IDS).forEach(k=>vis[k]=v!==false);grava()},zerar:()=>{pos={};ls(KP,pos);IDS.forEach(id=>{const el=document.getElementById(id);if(el){el.style.left=el.style.top=el.style.right=el.style.bottom=""}})}};
+  window.gfFlutuantes={mostrar:(v,id)=>{(id?[id]:IDS).forEach(k=>vis[k]=v!==false);grava()},zerar:()=>{pos={};ls(KP,pos);IDS.forEach(id=>{const el=document.getElementById(id);if(el){el.style.left=el.style.top=el.style.right=el.style.bottom=""}})},registrar:(id,nome,por,vd)=>{if(IDS.includes(id))return;IDS.push(id);NOME[id]=nome||id;if(por)POR[id]=por;if(vis[id]===undefined)vis[id]=(vd!==false);grava()},remover:(id)=>{const i=IDS.indexOf(id);if(i<0)return;IDS.splice(i,1);delete NOME[id];marca();aplica();if(aberto)painel()}};
   const temAlgum=()=>{tab.hidden=false;marca();if(aberto)painel()};setInterval(temAlgum,1500);
   marca();aplica();temAlgum()};if(document.body)run();else document.addEventListener("DOMContentLoaded",run)})();
 
@@ -19767,7 +19767,26 @@ setTimeout(busca,300);
     if(ev&&ev.target&&ev.target.id==="gfask-grip"){ setMin(true); return; }    // puxador ⟩ → recolhe na beirada
     open();                                                                    // corpo → abre o assistente
   };
-  try{ if(localStorage.getItem(GFMINK)==="1") setMin(true); }catch(e){}
+  // v411: para o DONO, o botão "Pergunte" entra na gavetinha "Botões flutuantes"
+  // (mostrar/esconder/arrastar como Mapa, Etapas e Minhas tarefas). Para os DEMAIS,
+  // segue como botão flutuante simples com o puxador que recolhe na beirada.
+  function ehDonoFab(){ try{ return !!(window.Auth&&Auth.ok&&Auth.ok()&&Auth.dono&&Auth.dono()); }catch(e){ return false; } }
+  var _gfRegFlut=false;
+  function gfModoFab(){
+    var g=document.getElementById("gfask-grip");
+    if(ehDonoFab()){
+      if(g) g.style.display="none";                                            // sem puxador: a gavetinha controla
+      if(fab.classList.contains("gfmin")){ fab.classList.remove("gfmin"); if(g)g.textContent="⟩"; fab.removeAttribute("aria-label"); }
+      if(!_gfRegFlut && window.gfFlutuantes && window.gfFlutuantes.registrar){
+        try{ window.gfFlutuantes.registrar("gfask-fab","🐟 Pergunte ao AuFish","O assistente do AuFish, sempre à mão.",true); _gfRegFlut=true; }catch(e){}
+      }
+    } else {
+      if(_gfRegFlut && window.gfFlutuantes && window.gfFlutuantes.remover){ try{ window.gfFlutuantes.remover("gfask-fab"); }catch(e){} _gfRegFlut=false; }
+      if(g) g.style.display="";                                                 // volta o puxador
+      try{ if(localStorage.getItem(GFMINK)==="1" && !fab.classList.contains("gfmin")) setMin(true); }catch(e){}
+    }
+  }
+  gfModoFab(); setInterval(gfModoFab,1500);
   head.addEventListener("click",function(e){ if(!e.target)return; if(e.target.id==="gfask-x")close(); if(e.target.id==="gfask-gear"){ loadSet(); set.classList.add("on"); } });
   set.addEventListener("click",function(e){ if(e.target&&e.target.id==="gfask-setback"){ saveSet(); set.classList.remove("on"); } });
   form.addEventListener("submit",function(e){ e.preventDefault(); var i=document.getElementById("gfask-in"); var q=(i.value||"").trim(); if(!q)return; i.value=""; ask(q); });
