@@ -2025,6 +2025,28 @@ function gfPanorama(){
   return {R, linhas, NA};
 }
 
+/* resumo da biomassa tanque-a-tanque do projeto aberto, para o contexto da IA */
+function gfTanquesResumo(){
+  try{
+    var ms=gfModels(); if(!ms||!ms.length) return "";
+    var bp; try{ bp=bioParams(); }catch(e){ bp={rit:1,mort:0}; }
+    var linhas=[];
+    ms.filter(function(m){return m.ok;}).forEach(function(g){
+      var q0=(g.g&&g.g.q)||1, uni=/^\s*viv/i.test(g.nome)?"viveiro":"tanque";
+      var subs=[]; try{ subs=gfExpand(g.t,{...g.g},dashState.p,bp.rit,bp.mort); }catch(e){ subs=[]; }
+      if(subs.length>1){
+        var R=gfR(subs), G=(R&&R.G)||[];
+        G.forEach(function(x,i){ linhas.push(g.nome+" "+uni+" "+(i+1)+": "+n(x.bio,0)+" kg"+(x.n>0?" ("+f0(x.n)+" animais, "+n(x.w,0)+" g)"+(x.real?" [no limite da capacidade]":""):"")); });
+      } else {
+        var R2=gfR([g]), x2=R2&&R2.G&&R2.G[0], fr=1/q0; var bio=(x2?x2.bio:0)*fr, nn=(x2?x2.n:0)*fr, ww=x2?x2.w:0;
+        linhas.push(g.nome+": "+f0(q0)+" "+uni+(q0>1?"s":"")+" de "+n(bio,0)+" kg cada"+(nn>0?" ("+f0(nn)+" animais, "+n(ww,0)+" g)":"")+(x2&&x2.real?" [no limite da capacidade]":(q0>1?" [todos iguais]":"")));
+      }
+    });
+    if(!linhas.length) return "";
+    return "BIOMASSA POR TANQUE/VIVEIRO (projeto aberto):\n- "+linhas.slice(0,40).join("\n- ");
+  }catch(e){ return ""; }
+}
+
 /* ===== IA livre opcional (o dono cola a própria chave; fica só no aparelho) ===== */
 function gfIAtxt(d){ try{ if(!d) return ""; if(Array.isArray(d.content)){ return d.content.filter(function(c){return c&&c.type==="text"&&c.text;}).map(function(c){return c.text;}).join("").trim(); } if(d.content&&d.content[0]&&d.content[0].text) return String(d.content[0].text).trim(); return ""; }catch(e){ return ""; } }
 function gfIACfg(){ try{return JSON.parse(localStorage.getItem(KEY+"-ia")||"{}");}catch(e){return {};} }
@@ -2035,6 +2057,7 @@ function gfIA(q){
   if(prov==="proxy"){ if(!cfg.base) return null; } else if(!cfg.key){ return null; }
   var pano=gfPanorama(); var ctx=(pano&&pano.linhas.length)?pano.linhas.join("\n"):"Sem dados preenchidos ainda.";
   var corr=(pano&&pano.R&&pano.R.corr&&pano.R.corr.length)?("\nCorrelações: "+pano.R.corr.map(function(c){return c.de+"→"+c.pa+": "+c.v;}).join(" | ")):"";
+  var tanq=""; try{ tanq=gfTanquesResumo(); }catch(e){ tanq=""; }
   var manual="MANUAL DO APP (o que cada aba faz):\n"
     +"- Painel: visão geral do cultivo, resumo de todas as abas.\n"
     +"- Local e viabilidade: dados da propriedade e análise de viabilidade do empreendimento.\n"
@@ -2049,7 +2072,7 @@ function gfIA(q){
     +"- Financeiro: projeta receita, custos e retorno (viabilidade econômica).\n"
     +"- AquaGestão: rotinas e gestão do dia a dia.\n"
     +"As projeções usam os dados que o produtor preenche; se um dado não foi preenchido, a aba ainda não tem como projetar.";
-  var sys="Você é a Claude, atuando como o assistente do AuFish, app de aquicultura (piscicultura e carcinicultura em RAS multitanque). Responda em português do Brasil, curto, direto e prático. Você conhece o app pelo manual abaixo e os dados reais do cultivo (tempo real). Pode explicar o que cada aba faz, como as projeções são calculadas, e responder sobre os dados e correlações. Se um dado não estiver preenchido, diga qual aba preencher. Não invente números: use os dados abaixo.\n\n"+manual+"\n\nDADOS AGORA:\n"+ctx+corr;
+  var sys="Você é a Claude, atuando como o assistente do AuFish, app de aquicultura (piscicultura e carcinicultura em RAS multitanque). Responda em português do Brasil, curto, direto e prático. Você conhece o app pelo manual abaixo e os dados reais do cultivo (tempo real). Pode explicar o que cada aba faz, como as projeções são calculadas, e responder sobre os dados e correlações. Se um dado não estiver preenchido, diga qual aba preencher. Não invente números: use os dados abaixo.\n\n"+manual+"\n\nDADOS AGORA:\n"+ctx+corr+(tanq?("\n\n"+tanq):"");
   if(prov==="proxy"){
     var bodyP={model:cfg.model||"claude-haiku-5-5",max_tokens:400,system:sys,messages:[{role:"user",content:String(q||"")}]};
     return fetch(cfg.base,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(bodyP)})
