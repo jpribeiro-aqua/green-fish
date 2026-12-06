@@ -2047,6 +2047,22 @@ function gfTanquesResumo(){
   }catch(e){ return ""; }
 }
 
+/* resumo da calibração da contagem por câmera (aprendida com conferências reais) */
+function gfCalResumo(){
+  try{
+    if(typeof window.gfCalCam!=="function") return "";
+    var cal=window.gfCalCam()||{}, nm={tilapia:"tilápia",tambaqui:"tambaqui",camarao:"camarão",pl:"pós-larva"}, out=[];
+    for(var k in cal){ var h=cal[k]&&cal[k].hist; if(!h||!h.length) continue;
+      var r=h.slice(-8).map(function(x){return x.real/x.cam;}).filter(function(x){return isFinite(x)&&x>0;}).sort(function(a,b){return a-b;});
+      if(!r.length) continue; var f=r[r.length>>1]; f=Math.max(0.4,Math.min(2.5,f));
+      var vies=Math.round((f-1)*100);
+      out.push((nm[k]||k)+": fator ×"+f.toFixed(2)+" ("+r.length+" conferência"+(r.length===1?"":"s")+", a câmera "+(vies===0?"está calibrada":(vies>0?"contava "+Math.abs(vies)+"% a menos":"contava "+Math.abs(vies)+"% a mais"))+")");
+    }
+    if(!out.length) return "";
+    return "CALIBRAÇÃO DA CONTAGEM POR CÂMERA (aprendida com conferências reais):\n- "+out.join("\n- ");
+  }catch(e){ return ""; }
+}
+
 /* ===== IA livre opcional (o dono cola a própria chave; fica só no aparelho) ===== */
 function gfIAtxt(d){ try{ if(!d) return ""; if(Array.isArray(d.content)){ return d.content.filter(function(c){return c&&c.type==="text"&&c.text;}).map(function(c){return c.text;}).join("").trim(); } if(d.content&&d.content[0]&&d.content[0].text) return String(d.content[0].text).trim(); return ""; }catch(e){ return ""; } }
 function gfIACfg(){ try{return JSON.parse(localStorage.getItem(KEY+"-ia")||"{}");}catch(e){return {};} }
@@ -2058,6 +2074,7 @@ function gfIA(q){
   var pano=gfPanorama(); var ctx=(pano&&pano.linhas.length)?pano.linhas.join("\n"):"Sem dados preenchidos ainda.";
   var corr=(pano&&pano.R&&pano.R.corr&&pano.R.corr.length)?("\nCorrelações: "+pano.R.corr.map(function(c){return c.de+"→"+c.pa+": "+c.v;}).join(" | ")):"";
   var tanq=""; try{ tanq=gfTanquesResumo(); }catch(e){ tanq=""; }
+  var calib=""; try{ calib=gfCalResumo(); }catch(e){ calib=""; }
   var manual="MANUAL DO APP (o que cada aba faz):\n"
     +"- Painel: visão geral do cultivo, resumo de todas as abas.\n"
     +"- Local e viabilidade: dados da propriedade e análise de viabilidade do empreendimento.\n"
@@ -2071,8 +2088,9 @@ function gfIA(q){
     +"- Camada de mercado: preços e janelas de venda.\n"
     +"- Financeiro: projeta receita, custos e retorno (viabilidade econômica).\n"
     +"- AquaGestão: rotinas e gestão do dia a dia.\n"
+    +"- Biometria por câmera: conta os animais e estima comprimento, peso e biomassa da amostra pela imagem (relação peso×comprimento P=a·C^b). Permite escolher a espécie (puxa a do projeto). A CONTAGEM pode ser calibrada: o produtor confere a contagem real de uma amostra e o app passa a corrigir a contagem daquela espécie (fator de calibração). O PESO usa a curva da espécie, afinada automaticamente com as biometrias reais do projeto. Recomende conferir a contagem real de vez em quando para manter a câmera acertiva.\n"
     +"As projeções usam os dados que o produtor preenche; se um dado não foi preenchido, a aba ainda não tem como projetar.";
-  var sys="Você é a Claude, atuando como o assistente do AuFish, app de aquicultura (piscicultura e carcinicultura em RAS multitanque). Responda em português do Brasil, curto, direto e prático. Você conhece o app pelo manual abaixo e os dados reais do cultivo (tempo real). Pode explicar o que cada aba faz, como as projeções são calculadas, e responder sobre os dados e correlações. Se um dado não estiver preenchido, diga qual aba preencher. Não invente números: use os dados abaixo.\n\n"+manual+"\n\nDADOS AGORA:\n"+ctx+corr+(tanq?("\n\n"+tanq):"");
+  var sys="Você é a Claude, atuando como o assistente do AuFish, app de aquicultura (piscicultura e carcinicultura em RAS multitanque). Responda em português do Brasil, curto, direto e prático. Você conhece o app pelo manual abaixo e os dados reais do cultivo (tempo real). Pode explicar o que cada aba faz, como as projeções são calculadas, e responder sobre os dados e correlações. Se um dado não estiver preenchido, diga qual aba preencher. Não invente números: use os dados abaixo.\n\n"+manual+"\n\nDADOS AGORA:\n"+ctx+corr+(tanq?("\n\n"+tanq):"")+(calib?("\n\n"+calib):"");
   if(prov==="proxy"){
     var bodyP={model:cfg.model||"claude-haiku-5-5",max_tokens:400,system:sys,messages:[{role:"user",content:String(q||"")}]};
     return fetch(cfg.base,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(bodyP)})
@@ -12661,10 +12679,10 @@ window.gfExportUI=function(box,anchor){const q=box.__q,Q=box.__Q;if(!q)return;le
 
 /* ---------- v191: biometria por câmera em tempo real (alevinos, pós-larvas e adultos) ---------- */
 (()=>{const K="gf-biocam-v1",rd=()=>{try{return JSON.parse(localStorage.getItem(K))||{}}catch(e){return {}}},gr=()=>{try{localStorage.setItem(K,JSON.stringify(C))}catch(e){}};
-  const ESP={tilapia:["Tilápia",0.0157,3.04],tambaqui:["Tambaqui",0.0236,2.98],camarao:["Camarão (L. vannamei) juvenil/adulto",0.0077,3.04],pl:["Pós-larva de camarão",0.0060,3.10],outro:["Outra espécie (digite a e b)",null,null]};
+  const ESP=(()=>{const o={};try{if(typeof SPECIES!=="undefined")for(const k in SPECIES){const s=SPECIES[k];if(s&&s.lw&&s.lw.a>0&&s.lw.b>0)o[k]=[s.name||k,s.lw.a,s.lw.b]}}catch(e){}if(!o.tilapia)o.tilapia=["Tilápia",0.0203,3.0604];if(!o.tambaqui)o.tambaqui=["Tambaqui",0.0174,2.984];if(!o.camarao)o.camarao=["Camarão (L. vannamei)",0.0085,2.95];o.pl=["Pós-larva de camarão",0.0060,3.10];o.outro=["Outra espécie (digite a e b)",null,null];return o})();
   const MODOS={ale:["🐟 Alevinos / pós-larvas","Espalhe a amostra numa bandeja rasa de cor contrastante (branca para animais escuros), com pouca água, e segure o celular parado acima dela."],adu:["🐠 Animais adultos","Coloque um animal por vez (ou poucos, sem encostar) deitado de lado sobre fundo liso e contrastante, de preferência numa régua/ictiômetro, com o celular paralelo à superfície."],mic:["🔬 Microscópio (PL)","Acople o celular na ocular do microscópio (adaptador), uma pós-larva por vez no campo claro, e calibre com o micrômetro (📏 Calibrar). O app estima o escore lipídico do hepatopâncreas e a sanidade."]};
   const REFEL={tilapia:0.36,tambaqui:0.45,camarao:0.2,pl:0.16,outro:0.33};
-  let C=Object.assign({esp:"tilapia",a:null,b:null,modo:"ale",larg:30,fonte:"cel",dev:"",url:{},pol:"auto",minPx:10,uid:""},rd());
+  let C=Object.assign({esp:"tilapia",a:null,b:null,modo:"ale",larg:30,fonte:"cel",dev:"",url:{},pol:"auto",minPx:10,uid:"",calN:{},_espU:false},rd());
   const nf=(v,d)=>isFinite(v)?Number(v).toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d}):"—",Ex=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const num=v=>{let s=String(v==null?"":v).trim();if(/,/.test(s))s=s.replace(/\./g,"").replace(",",".");return parseFloat(s)};
   const movel=()=>/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent));
@@ -12683,24 +12701,29 @@ window.gfExportUI=function(box,anchor){const q=box.__q,Q=box.__Q;if(!q)return;le
     const dt=Date.now()-AC.t0;if(dt>=AC.dur||(AC.auto&&dt>=3000&&estab(AC.F)>=100))acFim();else acUI()}
   function acFim(){const F=AC.F,tl=Math.round((Date.now()-AC.t0)/1000),au=AC.auto;AC=null;acUI();const r=ov&&ov.querySelector(".bc-fim");if(!r)return;
     if(F.length<3){r.innerHTML=`<div class="bc-fimc bc-rv"><b>Leitura não concluída</b><br>Poucos quadros com animais (${F.length}). Confira a luz, o contraste e a calibração e leia de novo.</div>`;return}
-    const N=Math.round(mdn(F.map(f=>f.N))),medN=F.reduce((s,f)=>s+f.N,0)/F.length,sdN=Math.sqrt(F.reduce((s,f)=>s+(f.N-medN)**2,0)/F.length),var_=medN?100*sdN/medN:0,
+    const Nraw=Math.round(mdn(F.map(f=>f.N))),_FN=fatorN(C.esp),N=Math.round(Nraw*_FN.f),medN=F.reduce((s,f)=>s+f.N,0)/F.length,sdN=Math.sqrt(F.reduce((s,f)=>s+(f.N-medN)**2,0)/F.length),var_=medN?100*sdN/medN:0,
       rep=F.slice().sort((a,b)=>Math.abs(a.N-N)-Math.abs(b.N-N))[0],conf=var_<=5?"alta":var_<=15?"média":"baixa";
-    FIM={N,Lm:mdn(F.map(f=>f.Lm)),gm:mdn(F.map(f=>f.gm)),cv:mdn(F.map(f=>f.cv)),san:Math.round(mdn(F.map(f=>f.san))),ecc:Math.round(mdn(F.map(f=>f.ecc))),lip:Math.round(mdn(F.map(f=>f.lip))),lipC:mdn(F.map(f=>f.lipC)),
+    FIM={N,Nraw,fN:_FN.f,nCal:_FN.n,Lm:mdn(F.map(f=>f.Lm)),gm:mdn(F.map(f=>f.gm)),cv:mdn(F.map(f=>f.cv)),san:Math.round(mdn(F.map(f=>f.san))),ecc:Math.round(mdn(F.map(f=>f.ecc))),lip:Math.round(mdn(F.map(f=>f.lip))),lipC:mdn(F.map(f=>f.lipC)),
       pP:mdn(F.map(f=>f.pP)),pR:mdn(F.map(f=>f.pR)),pD:mdn(F.map(f=>f.pD)),ind:rep.ind.slice(),mot:rep.mot.slice(),nq:F.length,var_,conf};
     const sc=FIM.san>=80?"ok":FIM.san>=60?"at":"rv",g=FIM.gm<0.01?nf(FIM.gm*1000,2)+" mg":FIM.gm<1?nf(FIM.gm*1000,0)+" mg":nf(FIM.gm,2)+" g";
     r.innerHTML=`<div class="bc-fimc"><div class="bc-fimh"><b>✅ Resultado da leitura</b><small>${FIM.nq} quadros em ${tl} s${au?(tl>=30?" (tempo máximo: a imagem não estabilizou)":" (fechou sozinho ao estabilizar)"):""} · confiança <b class="bc-c-${FIM.conf==="alta"?"ok":FIM.conf==="média"?"at":"rv"}">${FIM.conf}</b> (contagem variou ${nf(FIM.var_,0)} %)</small></div>
-      <div class="bc-fimg"><span><small>Animais</small><b>${FIM.N}</b></span><span><small>Comprimento</small><b>${nf(FIM.Lm,2)} cm</b></span><span><small>Peso médio</small><b>${g}</b></span><span><small>Uniformidade (CV)</small><b>${nf(FIM.cv,0)} %</b></span><span><small>Biomassa</small><b>${FIM.N*FIM.gm<1000?nf(FIM.N*FIM.gm,2)+" g":nf(FIM.N*FIM.gm/1000,3)+" kg"}</b></span>
+      <div class="bc-fimg"><span><small>Animais</small><b id="bc-fimn">${FIM.N}</b></span><span><small>Comprimento</small><b>${nf(FIM.Lm,2)} cm</b></span><span><small>Peso médio</small><b>${g}</b></span><span><small>Uniformidade (CV)</small><b>${nf(FIM.cv,0)} %</b></span><span><small>Biomassa</small><b>${FIM.N*FIM.gm<1000?nf(FIM.N*FIM.gm,2)+" g":nf(FIM.N*FIM.gm/1000,3)+" kg"}</b></span>
       ${isFinite(FIM.san)?`<span class="bc-s bc-${sc}"><small>Sanidade</small><b>${FIM.san}/100</b></span>`:""}${C.modo==="mic"?`<span><small>Escore lipídico</small><b>${isFinite(FIM.lip)?FIM.lip+"/4":"—"}</b></span>`:`<span><small>Condição corporal</small><b>${isFinite(FIM.ecc)?FIM.ecc+"/5":"—"}</b></span>`}</div>
       ${FIM.mot.length?`<p class="bc-mot">⚠️ ${FIM.mot.map(Ex).join(" · ")}</p>`:""}${FIM.conf==="baixa"?`<p class="bc-mot">A contagem oscilou muito: segure a câmera mais firme, melhore a luz ou espalhe melhor a amostra e leia de novo.</p>`:""}
+      <div class="bc-cal"><label>Confira a contagem real (opcional) <input data-bc="realn" inputmode="numeric" placeholder="nº real" style="max-width:90px"></label> <small id="bc-caln">${FIM.nCal?`Contagem calibrada ×${nf(FIM.fN,2)} (${FIM.nCal} conferência${FIM.nCal===1?"":"s"}) · bruto ${FIM.Nraw}`:"Conte uma amostra de verdade e informe aqui: o app passa a corrigir a contagem desta espécie."}</small></div>
       <div class="bc-bt"><button type="button" class="btn solid" data-bc="fimreg">📸 Registrar este resultado</button><button type="button" class="btn" data-bc="ler2">↻ Ler de novo</button></div></div>`;
     try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}
     r.querySelector('[data-bc="fimreg"]').onclick=()=>{if(!FIM)return;caps.push({N:FIM.N,Lm:FIM.Lm,gm:FIM.gm,ind:FIM.ind,em:Date.now(),san:isFinite(FIM.san)?FIM.san:null,ecc:FIM.ecc,lip:FIM.lip,mot:FIM.mot,lida:FIM.nq});FIM=null;r.innerHTML=`<p class="bc-mot ok">Resultado registrado (leitura ${caps.length}). Leia outra parte da amostra ou toque em 💾 Salvar na Biometria.</p>`;renderF()};
-    r.querySelector('[data-bc="ler2"]').onclick=acIni}
+    r.querySelector('[data-bc="ler2"]').onclick=acIni;{const rn=r.querySelector('[data-bc="realn"]');if(rn)rn.onchange=()=>{const rv=Math.round(num(rn.value));if(!(rv>0)||!FIM)return;regN(C.esp,FIM.Nraw,rv);const f=fatorN(C.esp);FIM.fN=f.f;FIM.nCal=f.n;FIM.N=Math.round(FIM.Nraw*f.f);const bn=document.getElementById("bc-fimn");if(bn)bn.textContent=FIM.N;const cl=document.getElementById("bc-caln");if(cl)cl.textContent=`Aprendido! Contagem calibrada ×${nf(f.f,2)} (${f.n} conferência${f.n===1?"":"s"}) · bruto ${FIM.Nraw}`}}}
   const X=()=>window.gfBioCamCtx||null;
   function ab(){const e=ESP[C.esp]||ESP.tilapia;let a=num(C.a),b=num(C.b),src="padrão da espécie";
     if(!(a>0&&b>0)){a=e[1];b=e[2]}else src="digitado";
     try{const x=X();if(x&&!(num(C.a)>0)){const r=x.plProjeto(x.projSel());if(r&&r.pl&&r.pl.n>=5&&r.pl.r2>0.8&&C.esp!=="pl"){a=r.pl.a;b=r.pl.b;src=`do projeto (${r.pl.n} animais, R² ${nf(r.pl.r2,2)})`}}}catch(e){}
     return {a:a||0.0157,b:b||3,src}}
+  function fatorN(esp){try{var c=(C.calN||{})[esp||C.esp];if(!c||!c.hist||!c.hist.length)return {f:1,n:0};var r=c.hist.slice(-8).map(function(h){return h.real/h.cam}).filter(function(x){return isFinite(x)&&x>0}).sort(function(p,q){return p-q});if(!r.length)return {f:1,n:0};var f=r[r.length>>1];return {f:Math.max(0.4,Math.min(2.5,f)),n:r.length}}catch(e){return {f:1,n:0}}}
+  function regN(esp,cam,real){esp=esp||C.esp;if(!(cam>0&&real>0))return;C.calN=C.calN||{};var c=C.calN[esp]=C.calN[esp]||{hist:[]};c.hist.push({cam:Math.round(cam),real:Math.round(real),em:Date.now()});c.hist=c.hist.slice(-12);gr()}
+  function escalaInd(ind,f){if(!(f>0)||f===1||!ind.length)return ind;var exact=ind.map(function(x){return (x.n||1)*f}),base=exact.map(function(v){return Math.floor(v)}),som=base.reduce(function(s,v){return s+v},0),raw=ind.reduce(function(s,x){return s+(x.n||1)},0),alvo=Math.max(1,Math.round(raw*f));var rest=exact.map(function(v,i){return [v-base[i],i]}).sort(function(p,q){return q[0]-p[0]}),i=0;while(som<alvo&&i<rest.length){base[rest[i][1]]++;som++;i++}i=rest.length-1;while(som>alvo&&i>=0){if(base[rest[i][1]]>0){base[rest[i][1]]--;som--}i--}return ind.map(function(x,j){return Object.assign({},x,{n:Math.max(0,base[j])})}).filter(function(x){return x.n>0})}
+  function espProjeto(){try{if(typeof tanks==="undefined"||typeof lotOf!=="function")return null;var by={},best=null,bn=-1;tanks.forEach(function(t){var L=lotOf(t),s=L&&L.sp;if(!s||!ESP[s])return;by[s]=(by[s]||0)+1;if(by[s]>bn){bn=by[s];best=s}});return best}catch(e){return null}}
   /* ---------- visão: Otsu + componentes conectados + eixo maior (momentos) ---------- */
   const W0=360;let cv=null,cx=null;
   function analisa(fonte,fw,fh){if(!fw||!fh)return null;const W=W0,H=Math.round(fh*W/fw);if(!cv){cv=document.createElement("canvas")}cv.width=W;cv.height=H;cx=cx||cv.getContext("2d",{willReadFrequently:true});
@@ -12716,13 +12739,13 @@ window.gfExportUI=function(box,anchor){const q=box.__q,Q=box.__Q;if(!q)return;le
       if(a<C.minPx||a>n*0.2||borda)continue;const mx=sx/a,my=sy/a,vxx=sxx/a-mx*mx,vyy=syy/a-my*my,vxy=sxy/a-mx*my,tr=(vxx+vyy)/2,dt=Math.sqrt(Math.max(0,((vxx-vyy)/2)**2+vxy*vxy)),l1=tr+dt,l2=Math.max(0,tr-dt);
       const L0=4*Math.sqrt(l1),W0b=4*Math.sqrt(l2),lm=sl/a;comps.push({id,a,mx,my,L:L0,Wd:W0b,ang:0.5*Math.atan2(2*vxy,vxx-vyy),x0,y0,x1,y1,lum:lm,lsd:Math.sqrt(Math.max(0,sl2/a-lm*lm)),red:sr/(sgg+sbb+1),sol:a/(Math.PI*L0*W0b/4+1e-9),el:W0b/(L0||1)})}
     if(!comps.length)return {W,H,comps:[],N:0,ind:[],escuro,th};
-    const ar=comps.map(c=>c.a).sort((p,q)=>p-q),med=ar[ar.length>>1];const pxcm=W/Math.max(0.5,num(C.larg)||30),{a:A,b:Bx}=ab();let N=0;const ind=[];
-    comps.forEach(c=>{c.k=C.modo==="ale"&&c.a>1.7*med&&comps.length>=4?Math.round(c.a/med):1;N+=c.k;c.cm=c.L/pxcm;c.g=A*Math.pow(c.cm,Bx)});
+    const ar=comps.map(c=>c.a).sort((p,q)=>p-q),med=ar[ar.length>>1];const singA=comps.filter(c=>c.a<=1.6*med).map(c=>c.a).sort((p,q)=>p-q),unit=singA.length?singA[singA.length>>1]:med;const pxcm=W/Math.max(0.5,num(C.larg)||30),{a:A,b:Bx}=ab();const podeSplit=C.modo==="ale"&&comps.length>=4&&unit>0;let N=0;const ind=[];
+    comps.forEach(c=>{c.k=(podeSplit&&c.a>1.7*unit)?Math.max(1,Math.min(20,Math.round(c.a/unit))):1;N+=c.k;c.cm=c.L/pxcm;c.g=A*Math.pow(c.cm,Bx)});
     const sing=comps.filter(c=>c.k===1),Lm=sing.length?sing.reduce((s,c)=>s+c.cm,0)/sing.length:NaN,gm=sing.length?sing.reduce((s,c)=>s+c.g,0)/sing.length:NaN,
       sd=sing.length>1?Math.sqrt(sing.reduce((s,c)=>s+(c.cm-Lm)**2,0)/(sing.length-1)):NaN;
     comps.forEach(c=>{if(c.k===1)ind.push({c:Math.round(c.cm*100)/100,p:Math.round(c.g*1000)/1000,n:1});else if(isFinite(Lm))ind.push({c:Math.round(Lm*100)/100,p:Math.round(gm*1000)/1000,n:c.k})});
     const cvL=isFinite(sd)&&Lm>0?100*sd/Lm:NaN,S2=saude(sing,cvL,d,m,lab,W,H);
-    return Object.assign({W,H,comps,N,Lm,gm,cv:cvL,ind,escuro,th,bio:N*gm,ab:ab()},S2)}
+    return Object.assign({W,H,comps,N,Lm,gm,cv:cvL,ind,escuro,th,bio:N*gm,fN:fatorN(C.esp).f,ab:ab()},S2)}
   /* v200: triagem de sanidade, pigmentação, condição corporal (gordura) e escore lipídico (microscópio) — por imagem */
   const medi=v=>{const a=v.filter(isFinite).sort((p,q)=>p-q);return a.length?a[a.length>>1]:NaN};
   function saude(sing,cvL,d,m,lab,W,H){if(!sing.length)return {};
@@ -12749,7 +12772,7 @@ window.gfExportUI=function(box,anchor){const q=box.__q,Q=box.__Q;if(!q)return;le
       if(R.comps.length<=60||o.k>1){c.fillStyle="rgba(0,0,0,.55)";const t=o.k>1?`×${o.k}`:`${nf(o.cm,1)} cm`;const tw=c.measureText(t).width+6;c.fillRect(o.mx*k+6,o.my*k-16,tw,16);c.fillStyle="#fff";c.fillText(t,o.mx*k+9,o.my*k-4)}});
     if(cal&&cal.length){c.fillStyle="#38bdf8";cal.forEach(p=>{c.beginPath();c.arc(p[0],p[1],6,0,Math.PI*2);c.fill()});if(cal.length===2){c.strokeStyle="#38bdf8";c.beginPath();c.moveTo(cal[0][0],cal[0][1]);c.lineTo(cal[1][0],cal[1][1]);c.stroke()}}}
   function placar(R){const el=ov&&ov.querySelector(".bc-num");if(!el)return;if(!R){el.innerHTML="<b>Aguardando imagem…</b>";return}if(R.erro==="cors"){el.innerHTML=`<b class="bc-bad">A câmera IP não deixa o app ler a imagem (bloqueio de segurança CORS).</b> Use uma câmera com link HTTPS que libere acesso, ou abra o AuFish no celular/computador ligado à câmera.`;return}
-    el.innerHTML=`<div><small>Animais na imagem</small><b>${R.N}</b></div><div><small>Comprimento médio</small><b>${nf(R.Lm,2)} cm</b></div><div><small>Peso médio estimado</small><b>${R.gm<0.01?nf(R.gm*1000,2)+" mg":R.gm<1?nf(R.gm*1000,0)+" mg":nf(R.gm,2)+" g"}</b></div><div><small>Uniformidade (CV)</small><b>${nf(R.cv,0)} %</b></div><div><small>Biomassa da amostra</small><b>${R.bio<1000?nf(R.bio,2)+" g":nf(R.bio/1000,3)+" kg"}</b></div>
+    const _fN=R.fN||1,_Nc=Math.round(R.N*_fN),_bioC=_Nc*R.gm;el.innerHTML=`<div><small>Animais na imagem</small><b>${_Nc}</b>${_fN!==1?" <small>(bruto "+R.N+")</small>":""}</div><div><small>Comprimento médio</small><b>${nf(R.Lm,2)} cm</b></div><div><small>Peso médio estimado</small><b>${R.gm<0.01?nf(R.gm*1000,2)+" mg":R.gm<1?nf(R.gm*1000,0)+" mg":nf(R.gm,2)+" g"}</b></div><div><small>Uniformidade (CV)</small><b>${nf(R.cv,0)} %</b></div><div><small>Biomassa da amostra</small><b>${_bioC<1000?nf(_bioC,2)+" g":nf(_bioC/1000,3)+" kg"}</b></div>
       ${R.san!=null?`<div class="bc-s bc-${R.sanC==="boa"?"ok":R.sanC==="atenção"?"at":"rv"}"><small>Sanidade (triagem)</small><b>${R.san}/100 · ${R.sanC}</b></div>`:""}
       ${C.modo==="mic"?`<div><small>Escore lipídico (hepatopâncreas)</small><b>${isFinite(R.lip)?R.lip+"/4":"—"}</b><small>${isFinite(R.lipC)?nf(R.lipC,0)+" % com gotas":""}</small></div>`:`<div><small>Condição corporal (gordura)</small><b>${isFinite(R.ecc)?R.ecc+"/5 · "+["","magro","abaixo","ideal","acima","gordo"][R.ecc]:"—"}</b></div>`}
       ${R.san!=null?`<div class="bc-pig"><small>Pigmentação</small><span><i style="width:${Math.max(0,100-R.pP-R.pR)}%;background:#22c55e"></i><i style="width:${R.pP}%;background:#e5e7eb"></i><i style="width:${R.pR}%;background:#ef4444"></i></span><small>${nf(Math.max(0,100-R.pP-R.pR),0)} % normal · ${nf(R.pP,0)} % pálido/escuro · ${nf(R.pR,0)} % avermelhado</small></div>`:""}
@@ -12800,7 +12823,7 @@ window.gfExportUI=function(box,anchor){const q=box.__q,Q=box.__Q;if(!q)return;le
     ov.querySelectorAll("[data-bc-modo]").forEach(b=>b.onclick=()=>{C.modo=b.dataset.bcModo;if(C.modo==="mic"&&num(C.larg)>5){C.larg=0.6;C.esp="pl"}else if(C.modo!=="mic"&&num(C.larg)<2)C.larg=30;gr();renderF()});
     ov.querySelectorAll("[data-bc-fonte]").forEach(b=>b.onclick=()=>{C.fonte=b.dataset.bcFonte;gr();renderF(true)});
     const ch=(k,f)=>{const e=q(`[data-bc="${k}"]`);if(e)e.onchange=()=>{f(e.value);gr()}};
-    ch("uid",v=>{const ip=C.fonte==="ip";C.uid=v;if((C.url||{})[v]&&!movel())C.fonte="ip";renderF(ip||C.fonte==="ip")});ch("esp",v=>{C.esp=v;C.a=null;C.b=null;renderF()});ch("a",v=>C.a=v===""?null:v);ch("b",v=>C.b=v===""?null:v);
+    ch("uid",v=>{const ip=C.fonte==="ip";C.uid=v;if((C.url||{})[v]&&!movel())C.fonte="ip";renderF(ip||C.fonte==="ip")});ch("esp",v=>{C.esp=v;C._espU=true;C.a=null;C.b=null;renderF()});ch("a",v=>C.a=v===""?null:v);ch("b",v=>C.b=v===""?null:v);
     ch("larg",v=>C.larg=num(v)||30);ch("pol",v=>C.pol=v);ch("dev",v=>{C.dev=v;abrirCel()});
     const mn=q('[data-bc="min"]');if(mn)mn.oninput=()=>{C.minPx=+mn.value;gr()};
     const con=q('[data-bc="con"]');if(con)con.onclick=()=>{const u=q('[data-bc="url"]').value.trim();C.url=C.url||{};if(C.uid)C.url[C.uid]=u;gr();const mm=q(".bc-m");mm.dataset.ok="";abrirIP()};
@@ -12808,12 +12831,12 @@ window.gfExportUI=function(box,anchor){const q=box.__q,Q=box.__Q;if(!q)return;le
     {const lb=q('[data-bc="ler"]');if(lb)lb.onclick=acIni;const ds=q('[data-bc="dur"]');if(ds)ds.onchange=()=>{C.dur=ds.value==='auto'?'auto':+ds.value;gr();if(lb&&!AC)lb.textContent=AUTO()?'⏱ Ler (tempo automático)':`⏱ Ler por ${C.dur} s`}}q('[data-bc="cap"]').onclick=()=>{if(!ult||!ult.N){m("Nenhum animal reconhecido nesta imagem.");return}caps.push({N:ult.N,Lm:ult.Lm,gm:ult.gm,ind:ult.ind.slice(),em:Date.now(),san:ult.san,ecc:ult.ecc,lip:ult.lip,mot:(ult.mot||[]).slice()});renderF();m(`Leitura ${caps.length} registrada: ${ult.N} animais.`)};
     const z=q('[data-bc="zera"]');if(z)z.onclick=()=>{caps=[];renderF()};
     q('[data-bc="salva"]').onclick=()=>{const x=X();if(!x){m("Abra a Biometria primeiro.");return}try{const p=x.projSel();if(p==="*"){m("Escolha um projeto na Biometria (não “Todos”).");return}const u=x.uniP(p).find(v=>v.id===C.uid);if(!u){m("Escolha o tanque/viveiro.");return}
-      const ind=caps.flatMap(c=>c.ind),d=new Date(),pad=v=>String(v).padStart(2,"0"),e=ab();
-      x.guardar([{uid:u.id,num:"",data:`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`,hora:`${pad(d.getHours())}:${pad(d.getMinutes())}`,metodo:"visao",ind,loteN:0,loteKg:0,obs:`Câmera (${MODOS[C.modo][0].replace(/^\S+\s/,"")}): ${caps.length} leitura(s)${(()=>{const sv=caps.map(c=>c.san).filter(v=>v!=null),lp=caps.map(c=>c.lip).filter(isFinite),ec=caps.map(c=>c.ecc).filter(isFinite),md=a=>a.reduce((x,y)=>x+y,0)/a.length;return (sv.length?`, sanidade ${Math.round(md(sv))}/100`:"")+(lp.length?`, escore lipídico ${nf(md(lp),1)}/4`:"")+(ec.length?`, condição corporal ${nf(md(ec),1)}/5`:"")})()}, largura da imagem ${nf(C.larg,1)} cm, P = ${nf(e.a,4)}·C^${nf(e.b,2)} (${e.src})`}],{tipo:"form",nome:"câmera"},p);
+      const _fNs=fatorN(C.esp);let ind=caps.flatMap(c=>c.ind);if(_fNs.n>0&&_fNs.f!==1)ind=escalaInd(ind,_fNs.f);const d=new Date(),pad=v=>String(v).padStart(2,"0"),e=ab();
+      x.guardar([{uid:u.id,num:"",data:`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`,hora:`${pad(d.getHours())}:${pad(d.getMinutes())}`,metodo:"visao",ind,loteN:0,loteKg:0,obs:`Câmera (${MODOS[C.modo][0].replace(/^\S+\s/,"")}): ${caps.length} leitura(s)${(()=>{const sv=caps.map(c=>c.san).filter(v=>v!=null),lp=caps.map(c=>c.lip).filter(isFinite),ec=caps.map(c=>c.ecc).filter(isFinite),md=a=>a.reduce((x,y)=>x+y,0)/a.length;return (sv.length?`, sanidade ${Math.round(md(sv))}/100`:"")+(lp.length?`, escore lipídico ${nf(md(lp),1)}/4`:"")+(ec.length?`, condição corporal ${nf(md(ec),1)}/5`:"")})()}, largura da imagem ${nf(C.larg,1)} cm, P = ${nf(e.a,4)}·C^${nf(e.b,2)} (${e.src})${_fNs.n>0&&_fNs.f!==1?`, contagem calibrada ×${nf(_fNs.f,2)} (${_fNs.n} conferência${_fNs.n===1?"":"s"})`:""}`}],{tipo:"form",nome:"câmera"},p);
       const tot=caps.reduce((s,c)=>s+c.N,0);caps=[];m(`Biometria salva em ${u.nome}: ${tot} animais. A Biomassa total em tempo real já usa esse peso.`);renderF();m(`Biometria salva em ${u.nome}: ${tot} animais. A Biomassa total em tempo real já usa esse peso.`);try{x.redraw&&x.redraw()}catch(er){}try{window.drawBio&&drawBio()}catch(er){}}catch(er){m("Erro: "+(er&&er.message||er))}}}
   function fechar(){parar();if(ov){ov.remove();ov=null}document.documentElement.classList.remove("gfc-lock")}
-  window.gfBioCam=uid=>{if(ov)fechar();if(uid)C.uid=uid;if(!movel()&&C.uid&&(C.url||{})[C.uid])C.fonte="ip";if(movel()&&!(C.url||{})[C.uid])C.fonte="cel";caps=[];cal=null;ov=document.createElement("div");ov.id="bc-ov";document.body.appendChild(ov);document.documentElement.classList.add("gfc-lock");render()};
-  window.gfBioCamTeste={analisa,ab,C:()=>C};
+  window.gfBioCam=uid=>{if(ov)fechar();if(uid)C.uid=uid;if(!movel()&&C.uid&&(C.url||{})[C.uid])C.fonte="ip";if(movel()&&!(C.url||{})[C.uid])C.fonte="cel";caps=[];cal=null;if(!C._espU){try{var _ep=espProjeto();if(_ep&&ESP[_ep])C.esp=_ep}catch(e){}}ov=document.createElement("div");ov.id="bc-ov";document.body.appendChild(ov);document.documentElement.classList.add("gfc-lock");render()};
+  window.gfBioCamTeste={analisa,ab,C:()=>C,ESP:()=>ESP,fatorN,regN,escalaInd,espProjeto,fim:()=>FIM};window.gfCalCam=()=>{try{return JSON.parse(JSON.stringify(C.calN||{}))}catch(e){return {}}};
 })();
 
 
