@@ -19755,9 +19755,7 @@ setTimeout(busca,300);
   function open(){ panel.classList.add("on"); fab.style.display="none"; refreshAlerts(); setTimeout(function(){var i=document.getElementById("gfask-in");if(i)i.focus();},80); }
   function close(){ panel.classList.remove("on"); set.classList.remove("on"); fab.style.display="flex"; refreshBadge(); }
   var GFMINK="gfask-min";
-  function ehDonoFab(){ try{ return !!(window.Auth&&Auth.ok&&Auth.ok()&&Auth.dono&&Auth.dono()); }catch(e){ return false; } }
   function setMin(on){
-    if(on && !ehDonoFab()) return;                               // recolher na gavetinha: só o dono
     try{ var g=document.getElementById("gfask-grip");
       if(on){ fab.classList.add("gfmin"); if(g)g.textContent="🐟"; fab.setAttribute("aria-label","Abrir assistente (recolhido)"); }
       else { fab.classList.remove("gfmin"); if(g)g.textContent="⟩"; fab.removeAttribute("aria-label"); }
@@ -19766,21 +19764,10 @@ setTimeout(busca,300);
   }
   fab.onclick=function(ev){
     if(fab.classList.contains("gfmin")){ setMin(false); return; }             // recolhido → traz de volta
-    if(ev&&ev.target&&ev.target.id==="gfask-grip"){ setMin(true); return; }    // puxador ⟩ → recolhe (só dono)
+    if(ev&&ev.target&&ev.target.id==="gfask-grip"){ setMin(true); return; }    // puxador ⟩ → recolhe na beirada
     open();                                                                    // corpo → abre o assistente
   };
-  function aplicaModoDono(){
-    var g=document.getElementById("gfask-grip");
-    if(ehDonoFab()){
-      if(g) g.style.display="";                                               // dono vê o puxador
-      try{ if(localStorage.getItem(GFMINK)==="1" && !fab.classList.contains("gfmin")) setMin(true); }catch(e){}
-    } else {
-      if(g) g.style.display="none";                                            // demais: sem puxador
-      if(fab.classList.contains("gfmin")){ fab.classList.remove("gfmin"); if(g)g.textContent="⟩"; fab.removeAttribute("aria-label"); } // botão normal, sem apagar a preferência do dono
-    }
-  }
-  aplicaModoDono();
-  setInterval(aplicaModoDono, 1500);
+  try{ if(localStorage.getItem(GFMINK)==="1") setMin(true); }catch(e){}
   head.addEventListener("click",function(e){ if(!e.target)return; if(e.target.id==="gfask-x")close(); if(e.target.id==="gfask-gear"){ loadSet(); set.classList.add("on"); } });
   set.addEventListener("click",function(e){ if(e.target&&e.target.id==="gfask-setback"){ saveSet(); set.classList.remove("on"); } });
   form.addEventListener("submit",function(e){ e.preventDefault(); var i=document.getElementById("gfask-in"); var q=(i.value||"").trim(); if(!q)return; i.value=""; ask(q); });
