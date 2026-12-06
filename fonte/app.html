@@ -2035,7 +2035,21 @@ function gfIA(q){
   if(prov==="proxy"){ if(!cfg.base) return null; } else if(!cfg.key){ return null; }
   var pano=gfPanorama(); var ctx=(pano&&pano.linhas.length)?pano.linhas.join("\n"):"Sem dados preenchidos ainda.";
   var corr=(pano&&pano.R&&pano.R.corr&&pano.R.corr.length)?("\nCorrelações: "+pano.R.corr.map(function(c){return c.de+"→"+c.pa+": "+c.v;}).join(" | ")):"";
-  var sys="Você é a Claude, atuando como o assistente do AuFish, app de aquicultura (piscicultura e carcinicultura em RAS multitanque). Responda em português do Brasil, curto, direto e prático. Use SOMENTE os dados reais do cultivo abaixo (tempo real). Se a informação não estiver nos dados, diga que ainda não há esse dado no app e oriente qual aba preencher. Dados agora:\n"+ctx+corr;
+  var manual="MANUAL DO APP (o que cada aba faz):\n"
+    +"- Painel: visão geral do cultivo, resumo de todas as abas.\n"
+    +"- Local e viabilidade: dados da propriedade e análise de viabilidade do empreendimento.\n"
+    +"- Levantamento/Topografia: poligonal da estação total, memorial descritivo e planta do imóvel (padrão INCRA).\n"
+    +"- Calculadora: dimensiona e projeta (biomassa, ração, densidade) para planejar o cultivo.\n"
+    +"- Biomassa: projeta a biomassa de cada tanque/viveiro e do projeto a partir do peso médio × quantidade e do crescimento; respeita a capacidade (biomassa máxima) de cada tanque; permite povoar e individualizar tanques e registrar biometria (inclusive por câmera).\n"
+    +"- Arraçoamento (Ração): calcula a ração diária a partir da biomassa e da fase dos animais (taxa de arraçoamento).\n"
+    +"- AquaNictemeral: monitora a qualidade da água ao longo do dia (temperatura, oxigênio etc.) e alerta leituras críticas.\n"
+    +"- Reprodução: gestão do plantel e reprodução (espécies, lotes, matrizes, alevinos/pós-larvas obtidos).\n"
+    +"- Beneficiamento: processamento do pescado (rendimento, cortes).\n"
+    +"- Camada de mercado: preços e janelas de venda.\n"
+    +"- Financeiro: projeta receita, custos e retorno (viabilidade econômica).\n"
+    +"- AquaGestão: rotinas e gestão do dia a dia.\n"
+    +"As projeções usam os dados que o produtor preenche; se um dado não foi preenchido, a aba ainda não tem como projetar.";
+  var sys="Você é a Claude, atuando como o assistente do AuFish, app de aquicultura (piscicultura e carcinicultura em RAS multitanque). Responda em português do Brasil, curto, direto e prático. Você conhece o app pelo manual abaixo e os dados reais do cultivo (tempo real). Pode explicar o que cada aba faz, como as projeções são calculadas, e responder sobre os dados e correlações. Se um dado não estiver preenchido, diga qual aba preencher. Não invente números: use os dados abaixo.\n\n"+manual+"\n\nDADOS AGORA:\n"+ctx+corr;
   if(prov==="proxy"){
     var bodyP={model:cfg.model||"claude-haiku-5-5",max_tokens:400,system:sys,messages:[{role:"user",content:String(q||"")}]};
     return fetch(cfg.base,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(bodyP)})
