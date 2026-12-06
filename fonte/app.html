@@ -2139,8 +2139,19 @@ function gfResp(q){
       return cab+"\n• "+corpo+(temIguais?"\n(Num grupo com tanques iguais, cada um tem a mesma biomassa — toque em “Individualizar” na aba Biomassa para povoar cada tanque separado e ver valores próprios.)":"");
     }
 
-    // ===== POR PROJETO / PROPRIEDADE =====
-    if(/\b(projeto|propriedade|projetos|propriedades)\b/.test(t)){
+    // ===== TAMANHO / VOLUME DOS TANQUES =====
+    if(/\b(tanque|tanques|viveiro|viveiros)\b/.test(t) && /tamanho|volume|dimens|\bm3\b|m³|litros?|c[úu]bico|quantos? m\b|capacidade de [áa]gua/.test(t)){
+      if(!ms||!ms.length) return "Defina o volume dos tanques na Calculadora (em m³) e o povoamento na aba Biomassa que eu passo a mostrar o tamanho de cada um.";
+      const alvo=grupo?[grupo]:ms.filter(m=>m.ok);
+      if(!alvo.length) return "Ainda não há tanques válidos. Confira o volume na Calculadora e o povoamento na aba Biomassa.";
+      const linhas=[]; let totV=0;
+      alvo.forEach(g=>{ const gg=g.g||{}, q0=(+gg.q)||1, v=(+gg.v)||0, uni=/^\s*viv/i.test(g.nome)?"viveiro":"tanque"; const tot=(+gg.vol)||q0*v; totV+=tot;
+        linhas.push(g.nome+": "+f0(q0)+" "+uni+(q0>1?"s":"")+" de "+n(v,0)+" m³ cada"+(q0>1?" (total "+n(tot,0)+" m³)":"")); });
+      return "Tamanho dos tanques/viveiros (volume por tanque):\n• "+linhas.slice(0,30).join("\n• ")+"\nVolume total do projeto: "+n(totV,0)+" m³.";
+    }
+
+    // ===== POR PROJETO / PROPRIEDADE (biomassa) =====
+    if(/\b(projeto|propriedade|projetos|propriedades)\b/.test(t) && !/tamanho|volume|dimens|\bm3\b|m³|litro|c[úu]bico|largura|comprimento|profund|quantos? (tanque|viveiro)/.test(t)){
       let L=[]; try{ L=window.gfPrev?gfPrev.todos():[]; }catch(e){ L=[]; }
       const por={};
       (L||[]).forEach(l=>{ try{ const v=gfPrev.valor(l,now); const p=por[l.pk]||(por[l.pk]={nome:l.proj,bio:0,lotes:0}); if(!v.pre){ p.bio+=v.b||0; p.lotes++; } }catch(e){} });
