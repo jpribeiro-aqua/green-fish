@@ -9236,7 +9236,7 @@ const ALL=[["calc","Calculadora"],["local","Local e viabilidade"],["topo","Levan
 
 /* === v417 abas iconadas (inicio) === */
 /* v417: abas com ícone + grade de atalhos — só para assinantes do pacote (não dono/admin) */
-function gfAssinante(){try{return Auth.ok()&&!st.owner&&!(Auth.dono&&Auth.dono())&&!planoAvancado(st.meuAcesso);}catch(e){return false;}}
+function gfAssinante(){try{if(/[?&]icones=1/.test(location.search))return true;return Auth.ok()&&!st.owner;}catch(e){return false;}}
 function gfIcoCss(){ if(document.getElementById("gf-ico-css"))return; var s=document.createElement("style"); s.id="gf-ico-css";
  s.textContent=".gf-iconado .tab[data-view]{display:inline-flex;align-items:center;gap:.45em}"
  +".gf-tico{display:inline-flex;align-items:center;color:var(--brand,#0f796c)}.gf-tico svg{width:18px;height:18px}"
