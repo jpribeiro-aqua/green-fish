@@ -7,5 +7,5 @@ window.RAS_CONFIG = {
   supabaseAnonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVzb3hvdGNzZXVqeW9tc3FlZml2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1Mzk3MDAsImV4cCI6MjEwODExNTcwMH0.1FEfxg8HMtzlYKs9xhs4R3FhnteG1gyXEOikTc9vfno",
   /* Versão básica no celular: false = só login de usuário; a administração aparece como "versão avançada" bloqueada.
      Para liberar a administração também no celular, troque para true. */
-  adminNoCelular: false
+  adminNoCelular: true
 };
