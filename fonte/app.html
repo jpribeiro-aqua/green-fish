@@ -7436,7 +7436,7 @@ function aplicarAbas(){
   document.querySelectorAll(".bnav [data-bv],.msheet [data-sv]").forEach(b=>{const v=b.dataset.bv||b.dataset.sv;if(v!=="mais")b.hidden=!ok(v)});
   document.body.classList.toggle("sem-calc",!ok("calc"));
   const cur=document.querySelector('.tab[aria-selected="true"]');
-  if(cur&&!ok(cur.dataset.view))setView(VIEWS.find(ok)||"proj");
+  if(cur&&!ok(cur.dataset.view))setView(VIEWS.find(ok)||"proj");try{gfIconarAbas()}catch(e){}
 }
 window.aplicarAbas=aplicarAbas;
 {const orig=setView;setView=function(v){if(!window.abaPermitida(v))v=VIEWS.find(window.abaPermitida)||"proj";orig(v)}}
@@ -9233,6 +9233,41 @@ const svg=k=>`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke
 const MAIN=[["calc","Calcular"],["local","Local"],["aqua","Água"],["fin","Financeiro"],["dash","Painel"]];
 const ALL=[["calc","Calculadora"],["local","Local e viabilidade"],["topo","Levantamentos e projetos"],["gest","AquaGestão"],["dados","Análise de dados"],["repro","Reprodução"],["aqua","AquaNictemeral"],["bio","Biomassa total em tempo real"],["racao","Arraçoamento"],["dash","Painel"],["merc","Camada de mercado"],["benef","Beneficiamento do pescado"],["fin","Financeiro"],["proj","Projetos"],["users","Usuários e acesso"]];
 
+
+/* === v417 abas iconadas (inicio) === */
+/* v417: abas com ícone + grade de atalhos — só para assinantes do pacote (não dono/admin) */
+function gfAssinante(){try{return Auth.ok()&&!st.owner&&!(Auth.dono&&Auth.dono())&&!planoAvancado(st.meuAcesso);}catch(e){return false;}}
+function gfIcoCss(){ if(document.getElementById("gf-ico-css"))return; var s=document.createElement("style"); s.id="gf-ico-css";
+ s.textContent=".gf-iconado .tab[data-view]{display:inline-flex;align-items:center;gap:.45em}"
+ +".gf-tico{display:inline-flex;align-items:center;color:var(--brand,#0f796c)}.gf-tico svg{width:18px;height:18px}"
+ +".gf-atalhos{margin:14px 0 6px;padding:14px;border:1px solid rgba(15,121,108,.18);border-radius:16px;background:rgba(15,121,108,.04)}"
+ +".gf-at-tit{font-weight:700;color:#0f796c;margin:0 2px 10px;font-size:.95rem}"
+ +".gf-at-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(94px,1fr));gap:10px}"
+ +".gf-at-card{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border:1px solid rgba(15,121,108,.18);border-radius:14px;background:#fff;cursor:pointer;color:#13302c;font:600 .74rem system-ui,-apple-system,sans-serif;text-align:center;line-height:1.15}"
+ +".gf-at-card svg{width:30px;height:30px;color:#0f796c}"
+ +".gf-at-card:hover{border-color:#0f796c}"
+ +"@media (prefers-color-scheme:dark){.gf-atalhos{background:rgba(15,121,108,.12);border-color:rgba(47,211,156,.25)}.gf-at-card{background:#0e1c1a;color:#e9f2ef;border-color:rgba(47,211,156,.2)}.gf-at-tit{color:#2fd39c}.gf-at-card svg{color:#2fd39c}}";
+ document.head.appendChild(s);
+}
+function gfGradeAtalhos(on){
+ var host=document.getElementById("gf-atalhos");
+ if(!on){ if(host)host.hidden=true; return; }
+ if(!host){ host=document.createElement("section"); host.id="gf-atalhos"; host.className="gf-atalhos";
+   var anchor=document.querySelector("nav.tabs");
+   if(anchor&&anchor.parentNode){ anchor.parentNode.insertBefore(host, anchor.nextSibling); } else { return; } }
+ host.hidden=false;
+ var cards=[];
+ ALL.forEach(function(p){ var v=p[0]; if(v==="proj"||v==="users")return; if(!ICO[v])return; if(window.abaPermitida&&!window.abaPermitida(v))return; cards.push('<button type="button" class="gf-at-card" data-goto="'+v+'">'+svg(v)+'<span>'+p[1]+'</span></button>'); });
+ host.innerHTML='<div class="gf-at-tit">Atalhos do seu plano</div><div class="gf-at-grid">'+cards.join("")+'</div>';
+}
+function gfIconarAbas(){
+ try{ var on=gfAssinante(); gfIcoCss(); document.body.classList.toggle("gf-iconado",on);
+  if(on){ document.querySelectorAll('.tab[data-view]').forEach(function(t){ if(t.querySelector(".gf-tico"))return; var v=t.dataset.view; if(!ICO[v])return; var s=document.createElement("span"); s.className="gf-tico"; s.setAttribute("aria-hidden","true"); s.innerHTML=svg(v); t.insertBefore(s,t.firstChild); }); }
+  gfGradeAtalhos(on);
+ }catch(e){}
+}
+window.gfIconarAbas=gfIconarAbas;
+/* === v417 abas iconadas (fim) === */
 const nav=document.createElement("nav");nav.className="bnav";nav.setAttribute("aria-label","Navegação do app");
 nav.innerHTML=MAIN.map(([v,t])=>`<button type="button" data-bv="${v}">${svg(v)}<span>${t}</span></button>`).join("")+`<button type="button" data-bv="mais" aria-haspopup="dialog" aria-expanded="false">${svg("mais")}<span>Mais</span></button>`;
 const sh=document.createElement("div");sh.className="msheet";sh.hidden=true;
