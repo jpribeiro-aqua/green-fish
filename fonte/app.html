@@ -9236,7 +9236,7 @@ const ALL=[["calc","Calculadora"],["local","Local e viabilidade"],["topo","Levan
 
 /* === v417 abas iconadas (inicio) === */
 /* v417: abas com ícone + grade de atalhos — só para assinantes do pacote (não dono/admin) */
-function gfAssinante(){try{if(/[?&]icones=1/.test(location.search))return true;return Auth.ok()&&!st.owner;}catch(e){return false;}}
+function gfAssinante(){try{if(/[?&]icones=1/.test(location.search))return true;return Auth.ok()&&!(Auth.dono&&Auth.dono());}catch(e){return false;}}
 function gfIcoCss(){ if(document.getElementById("gf-ico-css"))return; var s=document.createElement("style"); s.id="gf-ico-css";
  s.textContent=".gf-iconado .tab[data-view]{display:inline-flex;align-items:center;gap:.45em}"
  +".gf-tico{display:inline-flex;align-items:center;color:var(--brand,#0f796c)}.gf-tico svg{width:18px;height:18px}"
@@ -9258,6 +9258,7 @@ function gfGradeAtalhos(on){
  host.hidden=false;
  var cards=[];
  ALL.forEach(function(p){ var v=p[0]; if(v==="proj"||v==="users")return; if(!ICO[v])return; if(window.abaPermitida&&!window.abaPermitida(v))return; cards.push('<button type="button" class="gf-at-card" data-goto="'+v+'">'+svg(v)+'<span>'+p[1]+'</span></button>'); });
+ if(!cards.length){host.hidden=true;return;}
  host.innerHTML='<div class="gf-at-tit">Atalhos do seu plano</div><div class="gf-at-grid">'+cards.join("")+'</div>';
 }
 function gfIconarAbas(){
