@@ -5341,7 +5341,7 @@ function compute(){
     const D=(LV[Dk].trim()===""?dAuto:dIn)/1000;
     const h=hyd(Q,L,D,mat.eps/1000,nu,Hg,KK);
     const cv=1000*Q*h.Hm/(75*eta),cvM=cv>0?cv*(1+folga(cv)):0;
-    return {...h,dCalc,dAuto,D,cv,cvM,motor:cv>0?motorCom(cvM):0,kW:Math.max(0,cv)*0.7355};
+    const motor=cv>0?motorCom(cvM):0;const MAXB=25;let nB=1,cvCada=motor;if(motor>MAXB){nB=Math.ceil(motor/MAXB);cvCada=motorCom(cvM/nB);}return {...h,dCalc,dAuto,D,cv,cvM,motor,nB,cvCada,kW:Math.max(0,cv)*0.7355};
   };
   o.rec=pump(o.Qrec,num("lRec"),"dRec",num("hgRec",isFinite),K);
   o.hgCap=num("zCheg",isFinite)-num("zFonte",isFinite);
@@ -5449,7 +5449,7 @@ function drawLocal(){
     kp("Declividade",fmt(o.decl,1),"%",o.declC.split(" ")[0],o.decl>4),
     kp("Temperatura média",fmt(o.tMed,1),"°C",`ritmo ≈ ${f0(o.ritMed)} %`),
     kp("Reposição de água",fmt(o.repPico,1),"m³/d",`pico em ${o.repPicoM||"—"}`),
-    kp("Bomba de recirculação",o.rec.motor?s2(o.rec.motor):"—","cv",`Hm ${fmt(o.rec.Hm,1)} m`),
+    kp("Bomba de recirculação",o.rec.motor?(o.rec.nB>1?o.rec.nB+" × "+s2(o.rec.cvCada):s2(o.rec.motor)):"—","cv",o.rec.nB>1?`${s2(o.rec.nB*o.rec.cvCada)} cv no total · Hm ${fmt(o.rec.Hm,1)} m`:`Hm ${fmt(o.rec.Hm,1)} m`),
     kp("Investimento",R$(o.invTot),""),
     kp("VPL",R$(o.VPL),"",`TMA ${n(P(LV.tma),0)} %`,o.VPL<0),
     kp("TIR · Retorno",isFinite(o.TIR)?fmt(o.TIR,1)+" %":"—","",isFinite(o.PRC)?`retorno em ${ym(o.PRC)}`:"sem retorno no horizonte",!(o.TIR>P(LV.tma)))
@@ -5502,10 +5502,10 @@ function drawLocal(){
     ["Velocidade",`${fmt(h.v,2)} m/s`],["Reynolds",`${f0(h.Re)} · ${h.reg}`],["Fator de atrito f",fmt(h.f,4)],
     ["Perda distribuída",`${fmt(h.hf,2)} m`],["Perdas localizadas",`${fmt(h.hl,2)} m`],
     ["Altura manométrica",`${fmt(h.Hm,2)} m`,1],
-    ...(h.grav?[["Abastecimento",`<span class="pill">Por gravidade</span> sobram ${fmt(-h.Hm,2)} m de carga`,1]]:[["Potência calculada",`${fmt(h.cv,2)} cv · ${fmt(h.kW,2)} kW`],["Motor comercial",`${s2(h.motor)} cv (folga de ${f0(folga(h.cv)*100)} %)`,1]])
+    ...(h.grav?[["Abastecimento",`<span class="pill">Por gravidade</span> sobram ${fmt(-h.Hm,2)} m de carga`,1]]:[["Potência calculada",`${fmt(h.cv,2)} cv · ${fmt(h.kW,2)} kW`],["Motor comercial",h.nB>1?`${h.nB} × ${s2(h.cvCada)} cv (${s2(h.nB*h.cvCada)} cv no total)`:`${s2(h.motor)} cv (folga de ${f0(folga(h.cv)*100)} %)`,1]])
   ])}</div>`;
   set("lo-5",noCalc?`<p class="note">Sem vazões da Calculadora.</p>`:`<div class="lv-hgrid">${pr("Recirculação",o.rec,o.Qrec,[["Trocas do volume",`${fmt(o.trocas,2)} por hora · 1 volume a cada ${fmt(1/o.trocas,1)} h`]])}${pr("Captação",o.cap,o.Qcap,[["Desnível geométrico",`${fmt(o.hgCap,2)} m`]])}</div>`+
-    rows([["Energia elétrica",`${fmt(o.kWtot,2)} kW instalados em operação · ${f0(o.kWh)} kWh/ano`,1]])+
+    rows([["Energia elétrica",`${fmt(o.kWtot,2)} kW instalados em operação · ${f0(o.kWh)} kWh/ano`,1]])+(o.rec.nB>1?`<p class="hint">💡 Vazão alta: divida a recirculação em várias bombas em paralelo (não uma única gigante) e, com desnível pequeno, use retorno por gravidade + bombas axiais/propeller de baixa altura — bem mais eficientes que centrífugas nesse serviço.</p>`:"")+
     `<p class="lv-foot">hf = f · L/D · v²/2g (Darcy-Weisbach), f por Swamee-Jain (64/Re no laminar), viscosidade da água a ${fmt(o.tMed,1)} °C = ${fmt(o.nu*1e6,3)}×10⁻⁶ m²/s. Perdas localizadas: ΣK · v²/2g, com entrada + saída (K = 1,5). Potência = γ·Q·Hm/(75·η). Folga do motor: 50 % até 2 cv, 30 % até 5, 20 % até 10, 15 % até 20 e 10 % acima.</p>`);
   // 6
   const m=MAC[LV.mac]||MAC.aguape;
@@ -5549,7 +5549,7 @@ window.localDashHTML=function(){
     kp(`Aptidão · ${a0.e.n}`,APT[a0.fin][0],"",`${a0.nOt} de 12 meses no ótimo`,a0.fin!=="apto"),
     kp("Temperatura média",fmt(o.tMed,1),"°C",`ritmo de crescimento ≈ ${f0(o.ritMed)} %`),
     kp("Reposição de água",fmt(o.repPico,1),"m³/d",`captação ${fmt(o.Qcap*1000,2)} L/s`),
-    kp("Bomba de recirculação",o.rec.motor?s2(o.rec.motor):"—","cv",`Hm ${fmt(o.rec.Hm,1)} m · ${f0(o.kWh)} kWh/ano`),
+    kp("Bomba de recirculação",o.rec.motor?(o.rec.nB>1?o.rec.nB+" × "+s2(o.rec.cvCada):s2(o.rec.motor)):"—","cv",`${o.rec.nB>1?s2(o.rec.nB*o.rec.cvCada)+" cv · ":""}Hm ${fmt(o.rec.Hm,1)} m · ${f0(o.kWh)} kWh/ano`),
     kp("Investimento",R$(o.invTot),"",`depreciação ${R$(o.dep)}/ano`),
     kp("Custo de produção",fmt(o.cKg,2),"R$/kg",`venda a ${fmt(o.pV,2)} R$/kg`,o.cKg>o.pV),
     kp("VPL",R$(o.VPL),"",`TIR ${isFinite(o.TIR)?fmt(o.TIR,1)+" %":"—"} · TMA ${n(P(LV.tma),0)} %`,o.VPL<0),
@@ -5565,9 +5565,9 @@ window.localDashHTML=function(){
   h+=`<section class="card"><div class="card-head"><h2>Custo operacional anual<span>COE ${R$(o.COE)} · ${fmt(o.COE/o.prod,2)} R$/kg produzido</span></h2></div><div class="body"><div class="bars">${ops.map(x=>`<div class="bar"><div class="lb"><span>${x[0]}</span></div><div class="tr"><div class="fill" style="width:calc((100% - 110px) * ${(x[2]/mo).toFixed(4)});background:var(--accent)" ${tt(x[0],`${R$(x[2])}/ano · ${fmt(x[2]/o.COE*100,1)} % do COE`)}></div><span class="vl">${fmt(x[2]/o.COE*100,0)}<small>%</small></span></div></div>`).join("")}</div></div></section>`;
   // hidráulica e água
   h+=`<section class="card"><div class="card-head"><h2>Água e hidráulica<span>Recirculação, captação e efluente</span></h2></div><div class="body">${rows([
-    ["Recirculação",`${fmt(o.Qrec*3600,0)} m³/h · ${f0(o.rec.D*1000)} mm · ${fmt(o.rec.v,2)} m/s`],["Altura manométrica",`${fmt(o.rec.Hm,2)} m → motor ${s2(o.rec.motor)} cv`,1],
+    ["Recirculação",`${fmt(o.Qrec*3600,0)} m³/h · ${f0(o.rec.D*1000)} mm · ${fmt(o.rec.v,2)} m/s`],["Altura manométrica",`${fmt(o.rec.Hm,2)} m → ${o.rec.nB>1?o.rec.nB+" bombas × "+s2(o.rec.cvCada)+" cv ("+s2(o.rec.nB*o.rec.cvCada)+" cv no total)":"motor "+s2(o.rec.motor)+" cv"}`,1],
     ["Captação",o.cap.grav?`${fmt(o.Qcap*1000,2)} L/s por gravidade`:`${fmt(o.Qcap*1000,2)} L/s · motor ${s2(o.cap.motor)} cv`],["Outorga",o.Qcap*1000>1?"provável (acima de 1 L/s)":"uso insignificante"],
-    ["Reservatório",`${fmt(o.res,0)} m³`],["Wetland de macrófitas",`${fmt(o.wA,0)} m² · ${(MAC[LV.mac]||MAC.aguape).n.split(" (")[0]}`]])}</div></section>`;
+    ["Reservatório",`${fmt(o.res,0)} m³`],["Wetland de macrófitas",`${fmt(o.wA,0)} m² · ${(MAC[LV.mac]||MAC.aguape).n.split(" (")[0]}`]])}${o.rec.nB>1?`<p class="hint">💡 Vazão alta: divida a recirculação em várias bombas em paralelo (não uma única gigante) e, com desnível pequeno, use retorno por gravidade + bombas axiais/propeller de baixa altura — bem mais eficientes que centrífugas nesse serviço.</p>`:""}</div></section>`;
   // clima
   h+=`<section class="card wide"><div class="card-head"><h2>Chuva e evaporação por mês<span>${f0(o.prAno)} mm de chuva × ${f0(o.evAno)} mm de evaporação no ano${o.seco.length?` · déficit em ${o.seco.join(", ")}`:""}</span></h2></div><div class="body"><div class="legend-row"><span><i class="sw" style="background:var(--c1)"></i> Chuva</span><span><i class="sw" style="background:var(--c2)"></i> Evaporação estimada</span></div><div class="chart" id="lv-dclima"></div></div></section>`;
   // investimento
