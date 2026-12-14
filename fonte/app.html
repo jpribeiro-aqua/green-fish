@@ -1168,6 +1168,331 @@ body.has-bnav .imp-box{bottom:76px}
   </div>
 
   <div class="grid" id="view-calc" role="tabpanel" aria-labelledby="tab-calc">
+<section id="gfc">
+<style>
+  #gfc{--gfc-verde:#0f796c;--gfc-verde2:#2fd39c;--gfc-vc:#e8f7f2;--gfc-tinta:#0f2a27;--gfc-cinza:#5b7a74;
+    --gfc-linha:#d7e8e2;--gfc-card:#fff;--gfc-ok:#15a36b;--gfc-al:#e08a00;--gfc-ru:#d2544a;
+    --gfc-okbg:#e5f6ee;--gfc-albg:#fbf1dd;--gfc-rubg:#fbe8e6;--gfc-azul:#1f7ab0;--gfc-azulbg:#e7f2f9;
+    grid-column:1/-1;display:block;margin:0 0 14px;color:var(--gfc-tinta);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.45;box-sizing:border-box}
+  #gfc *{box-sizing:border-box}
+  #gfc .gfc-top{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;padding:14px 16px;
+    background:linear-gradient(135deg,rgba(47,211,156,.14),rgba(15,121,108,.08));border:1px solid var(--gfc-linha);border-radius:16px}
+  #gfc .gfc-top::-webkit-details-marker{display:none}
+  #gfc details[open] .gfc-top{border-radius:16px 16px 0 0}
+  #gfc .gfc-sym{width:38px;height:38px;flex:0 0 auto;display:grid;place-items:center;border-radius:50%;
+    background:radial-gradient(circle at 50% 35%,rgba(47,211,156,.28),rgba(15,121,108,.12));border:1.5px solid rgba(15,121,108,.32);color:var(--gfc-verde)}
+  #gfc .gfc-top h3{font-size:15px;margin:0;font-weight:800;color:var(--gfc-tinta)}
+  #gfc .gfc-top p{margin:1px 0 0;font-size:11.5px;color:var(--gfc-cinza)}
+  #gfc .gfc-chev{margin-left:auto;color:var(--gfc-verde);transition:transform .2s}
+  #gfc details[open] .gfc-chev{transform:rotate(180deg)}
+  #gfc .gfc-body{border:1px solid var(--gfc-linha);border-top:0;border-radius:0 0 16px 16px;padding:12px 14px 16px;background:var(--gfc-card)}
+  #gfc .gfc-nav{display:flex;gap:8px;background:var(--gfc-vc);padding:5px;border-radius:12px;margin:0 0 10px}
+  #gfc .gfc-nav button{flex:1;padding:10px 6px;border:0;background:transparent;border-radius:9px;font-size:13px;font-weight:800;color:var(--gfc-cinza);cursor:pointer}
+  #gfc .gfc-nav button.on{background:linear-gradient(135deg,var(--gfc-verde),var(--gfc-verde2));color:#fff}
+  #gfc .gfc-c{background:var(--gfc-card);border:1px solid var(--gfc-linha);border-radius:14px;padding:14px;margin:10px 0}
+  #gfc .gfc-c h4{font-size:13px;margin:0 0 4px;text-transform:uppercase;letter-spacing:.4px;color:var(--gfc-verde);font-weight:800;display:flex;align-items:center;gap:7px}
+  #gfc .gfc-c h4 .gfc-n{width:20px;height:20px;border-radius:6px;background:var(--gfc-vc);display:grid;place-items:center;font-size:11px}
+  #gfc .gfc-cap{font-size:11.5px;color:var(--gfc-cinza);margin:0 0 10px}
+  #gfc label{display:block;font-size:12.5px;font-weight:600;margin:9px 0 4px;color:var(--gfc-tinta)}
+  #gfc .gfc-h{font-weight:400;color:var(--gfc-cinza);font-size:11px}
+  #gfc input[type=number]{width:100%;padding:10px 11px;border:1.5px solid var(--gfc-linha);border-radius:11px;font-size:16px;background:var(--gfc-card);color:var(--gfc-tinta);outline:none}
+  #gfc input[type=number]:focus{border-color:var(--gfc-verde2)}
+  #gfc .gfc-g2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  #gfc .gfc-g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px}
+  @media(max-width:480px){#gfc .gfc-g3{grid-template-columns:1fr 1fr}}
+  #gfc .gfc-seg{display:flex;gap:8px;margin-top:4px}
+  #gfc .gfc-seg button{flex:1;padding:10px;border:1.5px solid var(--gfc-linha);background:var(--gfc-card);border-radius:11px;font-size:13px;font-weight:700;color:var(--gfc-cinza);cursor:pointer}
+  #gfc .gfc-seg button.on{background:var(--gfc-verde);border-color:var(--gfc-verde);color:#fff}
+  #gfc details.gfc-adv{margin-top:10px;border-top:1px dashed var(--gfc-linha);border-bottom:0;border-left:0;border-right:0;padding:6px 0 0}
+  #gfc details.gfc-adv summary{font-size:12px;color:var(--gfc-verde);font-weight:700;cursor:pointer;list-style:none}
+  #gfc details.gfc-adv summary::-webkit-details-marker{display:none}
+  #gfc details.gfc-adv summary:before{content:"⚙ "}
+  #gfc .gfc-btn{width:100%;margin-top:12px;padding:12px;border:0;border-radius:12px;background:linear-gradient(135deg,var(--gfc-verde),var(--gfc-verde2));color:#fff;font-size:15px;font-weight:800;cursor:pointer}
+  #gfc .gfc-btn:active{transform:translateY(1px)}
+  #gfc .gfc-btn.gfc-ghost{background:var(--gfc-card);color:var(--gfc-verde);border:1.5px solid var(--gfc-verde)}
+  #gfc .gfc-muted{font-size:11.5px;color:var(--gfc-cinza)}
+  #gfc .gfc-tag{display:inline-block;font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;white-space:nowrap}
+  #gfc .gfc-t-ok{background:var(--gfc-okbg);color:var(--gfc-ok)}#gfc .gfc-t-al{background:var(--gfc-albg);color:var(--gfc-al)}#gfc .gfc-t-ru{background:var(--gfc-rubg);color:var(--gfc-ru)}
+  #gfc .gfc-ratio{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--gfc-linha)}
+  #gfc .gfc-ratio:last-child{border-bottom:0}
+  #gfc .gfc-ratio .gfc-lbl{font-weight:700;font-size:13.5px}
+  #gfc .gfc-ratio .gfc-lbl small{display:block;font-weight:400;color:var(--gfc-cinza);font-size:11px}
+  #gfc .gfc-ratio .gfc-val{font-size:17px;font-weight:800;white-space:nowrap}
+  #gfc .gfc-dose{display:flex;align-items:flex-start;gap:11px;padding:11px 0;border-bottom:1px solid var(--gfc-linha)}
+  #gfc .gfc-dose:last-child{border-bottom:0}
+  #gfc .gfc-dose .gfc-ic{width:40px;height:40px;flex:0 0 auto;border-radius:10px;display:grid;place-items:center;background:var(--gfc-vc);color:var(--gfc-verde);font-weight:800;font-size:10.5px;text-align:center;line-height:1.05}
+  #gfc .gfc-dose .gfc-big{font-size:20px;font-weight:800;color:var(--gfc-verde)}
+  #gfc .gfc-dose .gfc-nm{font-size:13.5px;font-weight:700}
+  #gfc .gfc-dose .gfc-sub{font-size:11px;color:var(--gfc-cinza);margin-top:1px}
+  #gfc .gfc-res{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--gfc-linha)}
+  #gfc .gfc-res:last-child{border-bottom:0}
+  #gfc .gfc-res .gfc-k{font-size:12.5px;color:var(--gfc-cinza)}#gfc .gfc-res .gfc-v{font-size:15px;font-weight:700}
+  #gfc .gfc-hero{text-align:center;padding:13px;border-radius:13px;margin:4px 0 8px;background:linear-gradient(135deg,rgba(47,211,156,.12),rgba(15,121,108,.08));border:1px solid var(--gfc-linha)}
+  #gfc .gfc-hero .gfc-big{font-size:28px;font-weight:800;color:var(--gfc-verde);line-height:1}
+  #gfc .gfc-hero .gfc-lbl{font-size:11px;color:var(--gfc-cinza);margin-top:4px;text-transform:uppercase;letter-spacing:.4px;font-weight:700}
+  #gfc .gfc-hero.gfc-azul{background:var(--gfc-azulbg);border-color:var(--gfc-linha)}#gfc .gfc-hero.gfc-azul .gfc-big{color:var(--gfc-azul)}
+  #gfc .gfc-aviso{background:var(--gfc-vc);border:1px solid var(--gfc-linha);border-radius:11px;padding:10px 12px;font-size:12px;color:var(--gfc-tinta);margin-top:10px}
+  #gfc .gfc-apoio{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  #gfc .gfc-apoio .gfc-box{border:1px solid var(--gfc-linha);border-radius:11px;padding:10px 12px}
+  #gfc .gfc-apoio .gfc-box .gfc-bn{font-size:11.5px;color:var(--gfc-cinza);font-weight:600}
+  #gfc .gfc-apoio .gfc-box .gfc-bv{font-size:16px;font-weight:800;margin-top:2px}
+  #gfc .gfc-interp{font-size:13px;margin-top:6px}#gfc .gfc-interp b{color:var(--gfc-verde)}
+  #gfc .gfc-view{display:none}#gfc .gfc-view.on{display:block}
+  #gfc #gfc-bi-res,#gfc #gfc-ras-res{display:none}
+</style>
+
+<details open>
+  <summary class="gfc-top">
+    <span class="gfc-sym"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 3c-3 2.5-6 5.2-6 9a6 6 0 0 0 12 0c0-3.8-3-6.5-6-9Z"/><path d="M8.5 13.5h7M9.5 16.5h5"/></svg></span>
+    <div><h3>Calculadoras de água</h3><p>Balanço iônico · dimensionamento RAS — método Curso PLX</p></div>
+    <span class="gfc-chev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+  </summary>
+
+  <div class="gfc-body">
+    <nav class="gfc-nav">
+      <button type="button" class="on" id="gfc-nav-bi">Balanço Iônico</button>
+      <button type="button" id="gfc-nav-ras">Dimensionamento RAS</button>
+    </nav>
+
+    <!-- BALANÇO IÔNICO -->
+    <div class="gfc-view on" id="gfc-view-bi">
+      <div class="gfc-c">
+        <h4>1 · Sistema e tamanho</h4>
+        <div class="gfc-seg" id="gfc-bi-seg">
+          <button type="button" class="on" data-sis="viveiro">Viveiro escavado</button>
+          <button type="button" data-sis="ras">RAS</button>
+        </div>
+        <div class="gfc-g2">
+          <div id="gfc-bi-wrap-area">
+            <label>Área do viveiro <span class="gfc-h">(ha)</span></label>
+            <input type="number" id="gfc-bi-area" value="1" min="0" step="0.01" inputmode="decimal">
+          </div>
+          <div id="gfc-bi-wrap-vol" style="display:none">
+            <label>Volume do RAS <span class="gfc-h">(m³)</span></label>
+            <input type="number" id="gfc-bi-volras" value="1000" min="0" step="1" inputmode="decimal">
+          </div>
+          <div>
+            <label>Profundidade <span class="gfc-h">(m) — p/ pH</span></label>
+            <input type="number" id="gfc-bi-prof" value="1.2" min="0.1" step="0.1" inputmode="decimal">
+          </div>
+        </div>
+        <p class="gfc-muted" id="gfc-bi-taminfo" style="margin:8px 0 0"></p>
+      </div>
+      <div class="gfc-c">
+        <h4>2 · Parâmetros medidos</h4>
+        <div class="gfc-g3">
+          <div><label>Alcalinidade <span class="gfc-h">(mg/L)</span></label><input type="number" id="gfc-bi-alc" value="20" min="0" step="1" inputmode="decimal"></div>
+          <div><label>Dureza <span class="gfc-h">(mg/L)</span></label><input type="number" id="gfc-bi-dur" value="30" min="0" step="1" inputmode="decimal"></div>
+          <div><label>pH <span class="gfc-h">(opc.)</span></label><input type="number" id="gfc-bi-ph" placeholder="6.5" min="0" max="14" step="0.1" inputmode="decimal"></div>
+        </div>
+      </div>
+      <div class="gfc-c">
+        <h4>3 · Metas desejadas</h4>
+        <div class="gfc-g2">
+          <div><label>Alcalinidade desejada <span class="gfc-h">(mg/L)</span></label><input type="number" id="gfc-bi-alcMeta" value="60" min="0" step="1" inputmode="decimal"></div>
+          <div><label>Dureza desejada <span class="gfc-h">(mg/L)</span></label><input type="number" id="gfc-bi-durMeta" value="80" min="0" step="1" inputmode="decimal"></div>
+        </div>
+        <div class="gfc-aviso">Padrão: <b>viveiro</b> → alc 60 · dureza 80 · <b>RAS</b> → alc 120 · dureza 200. Relação ideal <b>alc : dureza = 1 : 1,5</b>.</div>
+        <button class="gfc-btn" id="gfc-bi-calc">Calcular balanço iônico</button>
+      </div>
+      <div id="gfc-bi-res">
+        <div class="gfc-c">
+          <h4>Diagnóstico</h4>
+          <div class="gfc-ratio">
+            <div class="gfc-lbl">Alcalinidade : Dureza <small>ideal 1 : 1,5</small></div>
+            <div style="text-align:right"><div class="gfc-val" id="gfc-bi-rel">—</div><span class="gfc-tag" id="gfc-bi-rel-t"></span></div>
+          </div>
+          <p class="gfc-interp" id="gfc-bi-interp"></p>
+        </div>
+        <div class="gfc-c">
+          <h4>Correção — doses</h4>
+          <div id="gfc-bi-doses"></div>
+          <p class="gfc-muted" id="gfc-bi-doseinfo" style="margin:10px 0 0"></p>
+        </div>
+        <div class="gfc-c">
+          <h4>Parâmetros de apoio</h4>
+          <div class="gfc-apoio">
+            <div class="gfc-box"><div class="gfc-bn">Amônia ideal</div><div class="gfc-bv">≤ 3 mg/L</div></div>
+            <div class="gfc-box"><div class="gfc-bn">Nitrito ideal</div><div class="gfc-bv">≤ 2 mg/L</div></div>
+          </div>
+          <p class="gfc-muted" style="margin:10px 0 0">Amônia alta: <b>5 g de cuim/m³ por mg de amônia</b> + aeração/renovação. Em pH 7 a fração tóxica é ~0,19%; em pH 9 chega a ~43%.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- DIMENSIONAMENTO RAS -->
+    <div class="gfc-view" id="gfc-view-ras">
+      <div class="gfc-c">
+        <h4><span class="gfc-n">1</span> Carga do sistema</h4>
+        <p class="gfc-cap">O motor do cálculo é a ração total do sistema (soma dos tanques).</p>
+        <label>Ração total <span class="gfc-h">(kg/dia)</span></label>
+        <input type="number" id="gfc-ras-rt" value="107" min="0" step="0.1" inputmode="decimal">
+        <details class="gfc-adv">
+          <summary>Calcular a ração a partir da biomassa</summary>
+          <div class="gfc-g2" style="margin-top:8px">
+            <div><label>Biomassa total <span class="gfc-h">(kg)</span></label><input type="number" id="gfc-ras-bio" placeholder="ex. 4680" min="0" step="1" inputmode="decimal"></div>
+            <div><label>Taxa arraçoamento <span class="gfc-h">(%)</span></label><input type="number" id="gfc-ras-taxa" placeholder="ex. 2.3" min="0" step="0.1" inputmode="decimal"></div>
+          </div>
+          <button type="button" class="gfc-btn gfc-ghost" style="margin-top:10px" id="gfc-ras-usarbio">Usar na ração total</button>
+        </details>
+        <button class="gfc-btn" id="gfc-ras-calc">Dimensionar sistema</button>
+      </div>
+      <div id="gfc-ras-res">
+        <div class="gfc-c">
+          <h4><span class="gfc-n">2</span> Aerador (demanda de O₂)</h4>
+          <p class="gfc-cap">1 kg de ração consome 0,4 kg O₂/dia · 1 CV entrega 12 kg O₂/dia · margem.</p>
+          <div class="gfc-hero"><div class="gfc-big" id="gfc-ras-acv">—</div><div class="gfc-lbl">CV de aeração recomendado</div></div>
+          <div class="gfc-res"><span class="gfc-k">Consumo de O₂</span><span class="gfc-v" id="gfc-ras-ao2">—</span></div>
+          <div class="gfc-res"><span class="gfc-k">CV teórico</span><span class="gfc-v" id="gfc-ras-acvt">—</span></div>
+          <div class="gfc-res"><span class="gfc-k">CV com margem</span><span class="gfc-v" id="gfc-ras-acvr">—</span></div>
+          <details class="gfc-adv">
+            <summary>Ajustar constantes</summary>
+            <div class="gfc-g3" style="margin-top:8px">
+              <div><label>O₂ por ração <span class="gfc-h">(kg/kg)</span></label><input type="number" id="gfc-ras-ko2" value="0.4" step="0.05" inputmode="decimal"></div>
+              <div><label>O₂ por CV <span class="gfc-h">(kg/dia)</span></label><input type="number" id="gfc-ras-kcv" value="12" step="1" inputmode="decimal"></div>
+              <div><label>Margem <span class="gfc-h">(%)</span></label><input type="number" id="gfc-ras-kmarg" value="30" step="5" inputmode="decimal"></div>
+            </div>
+          </details>
+        </div>
+        <div class="gfc-c">
+          <h4><span class="gfc-n">3</span> Soprador (ar difuso)</h4>
+          <p class="gfc-cap">Vazão de ar para suprir o O₂ via difusores, e potência do soprador.</p>
+          <div class="gfc-hero gfc-azul"><div class="gfc-big" id="gfc-ras-sq">—</div><div class="gfc-lbl">vazão de ar (m³/h)</div></div>
+          <div class="gfc-res"><span class="gfc-k">Potência do soprador</span><span class="gfc-v" id="gfc-ras-scv">—</span></div>
+          <div class="gfc-res"><span class="gfc-k">Potência</span><span class="gfc-v" id="gfc-ras-skw">—</span></div>
+          <div class="gfc-res"><span class="gfc-k">Pressão de trabalho</span><span class="gfc-v" id="gfc-ras-sp">—</span></div>
+          <details class="gfc-adv">
+            <summary>Ajustar parâmetros do soprador</summary>
+            <div class="gfc-g3" style="margin-top:8px">
+              <div><label>Profund. difusores <span class="gfc-h">(m)</span></label><input type="number" id="gfc-ras-sprof" value="1.5" step="0.1" inputmode="decimal"></div>
+              <div><label>Transferência <span class="gfc-h">SOTE (%)</span></label><input type="number" id="gfc-ras-ssote" value="20" step="1" inputmode="decimal"></div>
+              <div><label>Rendimento <span class="gfc-h">(%)</span></label><input type="number" id="gfc-ras-srend" value="55" step="1" inputmode="decimal"></div>
+            </div>
+          </details>
+          <p class="gfc-muted" style="margin:10px 0 0">O soprador (ar difuso) costuma precisar de bem menos potência que o aerador de superfície para o mesmo O₂.</p>
+        </div>
+        <div class="gfc-c">
+          <h4><span class="gfc-n">4</span> Mídia do biofiltro</h4>
+          <p class="gfc-cap">Área de nitrificação para a amônia (TAN) gerada, e volume de mídia (MBBR).</p>
+          <div class="gfc-hero"><div class="gfc-big" id="gfc-ras-mmid">—</div><div class="gfc-lbl">volume de mídia (m³)</div></div>
+          <div class="gfc-res"><span class="gfc-k">Amônia gerada (TAN)</span><span class="gfc-v" id="gfc-ras-mtan">—</span></div>
+          <div class="gfc-res"><span class="gfc-k">Área de nitrificação</span><span class="gfc-v" id="gfc-ras-marea">—</span></div>
+          <div class="gfc-res"><span class="gfc-k">Volume de mídia</span><span class="gfc-v" id="gfc-ras-mvmid">—</span></div>
+          <div class="gfc-res"><span class="gfc-k">Volume do reator</span><span class="gfc-v" id="gfc-ras-mreat">—</span></div>
+          <details class="gfc-adv">
+            <summary>Ajustar parâmetros da mídia</summary>
+            <div class="gfc-g2" style="margin-top:8px">
+              <div><label>Proteína da ração <span class="gfc-h">(%)</span></label><input type="number" id="gfc-ras-mprot" value="35" step="1" inputmode="decimal"></div>
+              <div><label>Taxa nitrificação <span class="gfc-h">(g/m²/d)</span></label><input type="number" id="gfc-ras-mnit" value="0.5" step="0.05" inputmode="decimal"></div>
+              <div><label>Sup. da mídia <span class="gfc-h">(m²/m³)</span></label><input type="number" id="gfc-ras-mssa" value="500" step="10" inputmode="decimal"></div>
+              <div><label>Enchimento <span class="gfc-h">(%)</span></label><input type="number" id="gfc-ras-mfill" value="50" step="5" inputmode="decimal"></div>
+            </div>
+          </details>
+        </div>
+        <div class="gfc-aviso">O <b>aerador</b> segue o método do Curso PLX (validado). <b>Soprador</b> e <b>mídia</b> usam o modelo padrão de engenharia de RAS — ajuste as constantes conforme seu equipamento.</div>
+      </div>
+    </div>
+  </div>
+</details>
+
+<script>
+(function(){
+  if(window.__gfcInit)return; window.__gfcInit=true;
+  function start(){
+    var root=document.getElementById('gfc'); if(!root)return;
+    var $=function(id){return document.getElementById(id);};
+    var N=function(id){var v=parseFloat(($(id)||{}).value);return isNaN(v)?0:v;};
+    var F=function(v,d){d=(d==null?1:d);return v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});};
+    function on(id,fn){var e=$(id);if(e)e.addEventListener('click',fn);}
+
+    // nav
+    function sw(v){
+      $('gfc-view-bi').classList.toggle('on',v==='bi');
+      $('gfc-view-ras').classList.toggle('on',v==='ras');
+      $('gfc-nav-bi').classList.toggle('on',v==='bi');
+      $('gfc-nav-ras').classList.toggle('on',v==='ras');
+    }
+    on('gfc-nav-bi',function(){sw('bi');});
+    on('gfc-nav-ras',function(){sw('ras');});
+
+    /* ---- BALANÇO IÔNICO ---- */
+    var SIS='viveiro', PAD={viveiro:{alc:60,dur:80},ras:{alc:120,dur:200}};
+    function base(){return SIS==='viveiro'?N('gfc-bi-area')*10000:N('gfc-bi-volras');}
+    function unid(){return SIS==='viveiro'?'m²':'m³';}
+    function volAgua(){return SIS==='viveiro'?N('gfc-bi-area')*10000*N('gfc-bi-prof'):N('gfc-bi-volras');}
+    function kg(v){if(v>=1000)return F(v/1000,2)+' t';if(v>=1)return F(v,1)+' kg';return F(v*1000,0)+' g';}
+    function tag(id,t){var e=$(id);if(e){e.textContent=t[0];e.className='gfc-tag '+t[1];}}
+    function biInfo(){var b=base();$('gfc-bi-taminfo').textContent=SIS==='viveiro'?'Base: '+F(b,0)+' m² · água ≈ '+F(volAgua(),0)+' m³':'Base: '+F(b,0)+' m³';}
+    function setSis(s){
+      SIS=s;
+      root.querySelectorAll('#gfc-bi-seg button').forEach(function(x){x.classList.toggle('on',x.dataset.sis===s);});
+      $('gfc-bi-wrap-area').style.display=s==='viveiro'?'':'none';
+      $('gfc-bi-wrap-vol').style.display=s==='ras'?'':'none';
+      $('gfc-bi-alcMeta').value=PAD[s].alc; $('gfc-bi-durMeta').value=PAD[s].dur; biInfo();
+    }
+    root.querySelectorAll('#gfc-bi-seg button').forEach(function(x){x.addEventListener('click',function(){setSis(x.dataset.sis);});});
+    $('gfc-bi-area').addEventListener('input',biInfo);
+    $('gfc-bi-prof').addEventListener('input',biInfo);
+    function biCalc(){
+      var alc=N('gfc-bi-alc'),dur=N('gfc-bi-dur'),ph=N('gfc-bi-ph'),alcM=N('gfc-bi-alcMeta'),durM=N('gfc-bi-durMeta');
+      var b=base(),u=unid(),vA=volAgua(); if(b<=0){alert('Informe o tamanho.');return;}
+      var rel=alc>0?dur/alc:0; $('gfc-bi-rel').textContent=alc>0?'1 : '+F(rel,1):'—';
+      var rt; if(alc<=0)rt=['—','gfc-t-ok']; else if(rel>=1.3&&rel<=1.8)rt=['equilibrado','gfc-t-ok']; else if(rel>=1.0&&rel<=2.2)rt=['atenção','gfc-t-al']; else rt=['desequilibrado','gfc-t-ru'];
+      tag('gfc-bi-rel-t',rt);
+      var AN=Math.max(0,alcM-alc),calTot=AN*b,doseDia=10*b,dias=AN>0?Math.ceil(AN/10):0;
+      var DN=Math.max(0,durM-dur),gesso=DN*2*b;
+      var phAlto=(ph>=8),sulf=phAlto?70*vA:0,sulfDia=sulf/2;
+      function bl(t,nm,s,big,o){return "<div class='gfc-dose'><div class='gfc-ic'>"+t+"</div><div style='flex:1'><div class='gfc-nm'>"+nm+"</div><div class='gfc-sub'>"+s+"</div><div class='gfc-big'>"+big+"</div><div class='gfc-sub'>"+o+"</div></div></div>";}
+      function okb(t,nm,x){return "<div class='gfc-dose'><div class='gfc-ic'>"+t+"</div><div><div class='gfc-nm'>"+nm+"</div><div class='gfc-sub' style='color:var(--gfc-ok);font-weight:700'>✓ "+x+"</div></div></div>";}
+      var h='',pr=false;
+      if(AN>0){pr=true;h+=bl('CAL','Cal (alcalinidade)','déficit '+F(AN,0)+' mg/L · máx. 10 g/'+u+'/dia',kg(calTot/1000),'≈ '+kg(doseDia/1000)+'/dia por '+dias+' dia'+(dias>1?'s':'')+' · até 7h');}
+      else h+=okb('CAL','Cal (alcalinidade)','alcalinidade na meta');
+      if(DN>0){pr=true;h+=bl('GESSO','Gesso agrícola (dureza)','déficit '+F(DN,0)+' mg/L · ×2',kg(gesso/1000),F(DN*2,0)+' g/'+u+' · aplicação única');}
+      else h+=okb('GESSO','Gesso (dureza)','dureza na meta');
+      if(phAlto){pr=true;h+=bl('SO₄Al','Sulfato de alumínio (abaixar pH)','pH '+F(ph,1)+' alto · 60–80 g/m³',kg(sulf/1000),'dividir: '+kg(sulfDia/1000)+' manhã e '+kg(sulfDia/1000)+' tarde');}
+      $('gfc-bi-doses').innerHTML=h;
+      $('gfc-bi-doseinfo').textContent='Base: '+F(b,0)+' '+u+(SIS==='viveiro'?' · água ≈ '+F(vA,0)+' m³':'')+'.';
+      var m;
+      if(ph>0&&ph<=6.8)m='pH baixo ('+F(ph,1)+'): alcalinidade e dureza baixas. <b>Suba as duas</b>.';
+      else if(phAlto)m='pH alto ('+F(ph,1)+'): <b>suba a dureza</b> (gesso) e use <b>sulfato de alumínio</b>.';
+      else if(rel>0&&rel<1.3)m='Dureza baixa frente à alcalinidade (1:'+F(rel,1)+'). Reforce a <b>dureza com gesso</b>.';
+      else if(rel>1.8)m='Dureza alta frente à alcalinidade (1:'+F(rel,1)+'). Priorize a <b>alcalinidade com cal</b>.';
+      else if(pr)m='Água fora da meta — aplique as correções para chegar na relação 1:1,5.';
+      else m='Água <b>equilibrada</b> para as metas — nenhuma correção. ✓';
+      $('gfc-bi-interp').innerHTML=m;
+      $('gfc-bi-res').style.display='block';
+    }
+    on('gfc-bi-calc',biCalc);
+
+    /* ---- DIMENSIONAMENTO RAS ---- */
+    function rasCalc(){
+      var RT=N('gfc-ras-rt'); if(RT<=0){alert('Informe a ração total.');return;}
+      var kO2=N('gfc-ras-ko2'),kCV=N('gfc-ras-kcv'),marg=N('gfc-ras-kmarg');
+      var o2=RT*kO2,cvt=kCV>0?o2/kCV:0,cvr=cvt*(1+marg/100);
+      $('gfc-ras-ao2').textContent=F(o2,1)+' kg O₂/dia'; $('gfc-ras-acvt').textContent=F(cvt,1)+' CV';
+      $('gfc-ras-acvr').textContent=F(cvr,1)+' CV'; $('gfc-ras-acv').textContent=F(cvr,1);
+      var prof=N('gfc-ras-sprof'),sote=N('gfc-ras-ssote')/100,rend=N('gfc-ras-srend')/100;
+      var o2h=o2/24,Q=(sote>0)?o2h/(0.28*sote):0,dP=prof*9810*1.3,Pw=(rend>0)?(Q/3600)*dP/rend:0,Pkw=Pw/1000,Pcv=Pkw/0.7355;
+      $('gfc-ras-sq').textContent=F(Q,0); $('gfc-ras-scv').textContent=F(Pcv,2)+' CV';
+      $('gfc-ras-skw').textContent=F(Pkw,2)+' kW'; $('gfc-ras-sp').textContent=F(dP/1000,1)+' kPa ('+F(dP/100000,2)+' bar)';
+      var prot=N('gfc-ras-mprot')/100,nit=N('gfc-ras-mnit'),ssa=N('gfc-ras-mssa'),fill=N('gfc-ras-mfill')/100;
+      var tanKg=RT*prot*0.092,tanG=tanKg*1000,area=nit>0?tanG/nit:0,vmid=ssa>0?area/ssa:0,reat=fill>0?vmid/fill:0;
+      $('gfc-ras-mtan').textContent=F(tanKg,2)+' kg/dia'; $('gfc-ras-marea').textContent=F(area,0)+' m²';
+      $('gfc-ras-mvmid').textContent=F(vmid,1)+' m³'; $('gfc-ras-mreat').textContent=F(reat,1)+' m³'; $('gfc-ras-mmid').textContent=F(vmid,1);
+      $('gfc-ras-res').style.display='block';
+    }
+    on('gfc-ras-calc',rasCalc);
+    on('gfc-ras-usarbio',function(){var b=N('gfc-ras-bio'),t=N('gfc-ras-taxa');if(b>0&&t>0){$('gfc-ras-rt').value=(b*t/100).toFixed(1);rasCalc();}});
+
+    biInfo(); biCalc(); rasCalc();
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start); else start();
+})();
+</script>
+</section>
+
+
     <form class="inputs" id="form" autocomplete="off">
       <div class="inputs-head"><h2>Parâmetros</h2><button type="button" class="btn" id="reset">Restaurar exemplo</button></div>
       <fieldset>
@@ -7354,7 +7679,7 @@ const wr=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch
 const dataBR=t=>{if(!t)return"—";const d=new Date(t);return d.toLocaleDateString("pt-BR")+" "+d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})};
 const SIT={ativo:["Ativo","ok"],pendente:["Aguardando aprovação","wait"],suspenso:["Suspenso","bad"],cancelado:["Cancelado pelo administrador","bad"],cancelada:["Inscrição cancelada pelo usuário","off"],sem:["Sem inscrição","off"]};
 const ABAS=[["calc","Calculadora","Calculadora"],["local","Local e viabilidade","Local"],["topo","Levantamentos e projetos","Levantamentos"],["gest","AquaGestão","AquaGestão"],["dados","Análise de dados","Dados"],["repro","Reprodução","Reprodução"],["aqua","AquaNictemeral","Aqua"],["bio","Biomassa total em tempo real","Biomassa"],["racao","Arraçoamento","Arraçoamento"],["dash","Painel","Painel"],["fin","Financeiro","Financeiro"]];
-const SO_ADMIN=["local","calc"];          // Local e viabilidade e Calculadora: só administrador (versão avançada)
+const SO_ADMIN=["local"];          // Local e viabilidade: só administrador. Calculadora pode ir no pacote (modo só-entrada para assinantes)
 const ABAS_USU=ABAS.filter(a=>!SO_ADMIN.includes(a[0]));
 const LPLANO=PK+"-planos";
 /* equipes: link de convite ?equipe=<código de 8 caracteres do administrador> */
@@ -7436,7 +7761,7 @@ function aplicarAbas(){
   document.querySelectorAll(".bnav [data-bv],.msheet [data-sv]").forEach(b=>{const v=b.dataset.bv||b.dataset.sv;if(v!=="mais")b.hidden=!ok(v)});
   document.body.classList.toggle("sem-calc",!ok("calc"));
   const cur=document.querySelector('.tab[aria-selected="true"]');
-  if(cur&&!ok(cur.dataset.view))setView(VIEWS.find(ok)||"proj");try{gfIconarAbas()}catch(e){}
+  if(cur&&!ok(cur.dataset.view))setView(VIEWS.find(ok)||"proj");try{gfIconarAbas()}catch(e){}try{gfCalcEnt()}catch(e){}
 }
 window.aplicarAbas=aplicarAbas;
 {const orig=setView;setView=function(v){if(!window.abaPermitida(v))v=VIEWS.find(window.abaPermitida)||"proj";orig(v)}}
@@ -9268,6 +9593,18 @@ function gfIconarAbas(){
  }catch(e){}
 }
 window.gfIconarAbas=gfIconarAbas;
+/* v422: Calculadora em modo "só entrada" para assinantes do pacote (básico/Essencial):
+   vê e preenche os tanques do cliente (alimenta as outras abas), mas NÃO vê os cálculos/resultados. */
+function gfCalcEntSo(){try{if(/[?&]calcent=1/.test(location.search))return true;return Auth.ok()&&!st.owner&&!(Auth.dono&&Auth.dono())&&!(st.meuAcesso&&st.meuAcesso.plano==="avancada");}catch(e){return false;}}
+function gfCalcEnt(){try{
+  if(!document.getElementById("gf-calcent-css")){var s=document.createElement("style");s.id="gf-calcent-css";
+   s.textContent="body.gf-calc-soent .summary{display:none!important}"
+    +"body.gf-calc-soent #view-calc>:not(#form):not(#vv-bar):not(#gfc){display:none!important}"
+    +"body.gf-calc-soent #ras-cad-card{display:none!important}";
+   document.head.appendChild(s);}
+  document.body.classList.toggle("gf-calc-soent",gfCalcEntSo());
+}catch(e){}}
+window.gfCalcEnt=gfCalcEnt;
 /* === v417 abas iconadas (fim) === */
 const nav=document.createElement("nav");nav.className="bnav";nav.setAttribute("aria-label","Navegação do app");
 nav.innerHTML=MAIN.map(([v,t])=>`<button type="button" data-bv="${v}">${svg(v)}<span>${t}</span></button>`).join("")+`<button type="button" data-bv="mais" aria-haspopup="dialog" aria-expanded="false">${svg("mais")}<span>Mais</span></button>`;
@@ -20209,9 +20546,10 @@ setTimeout(()=>T(purga),4000);
    dá para baixar um arquivo no antigo e importar no novo ===================== */
 (function(){
 if(window.__gfPrevIframe)return;
-const NOVO="https://greenfish.app.br",VELHO="https://jpribeiro-aqua.github.io";
-const ehVelho=location.origin===VELHO,ehNovo=location.origin===NOVO||/^(www\.)?greenfish\.app\.br$/.test(location.hostname);
-const QP=new URLSearchParams(location.search),MIGRAR=QP.get("migrar")==="1";
+const NOVO="https://augreenfish.com.br",OLDS=["https://greenfish.app.br","https://jpribeiro-aqua.github.io"];
+const QP=new URLSearchParams(location.search),MIGRAR=QP.get("migrar")==="1",VELHO=(OLDS.includes(QP.get("de"))?QP.get("de"):OLDS[0]);
+const ehNovo=location.origin===NOVO||/^(www\.)?augreenfish\.com\.br$/.test(location.hostname);
+const ehVelho=!ehNovo&&(OLDS.includes(location.origin)||/^(www\.)?greenfish\.app\.br$/.test(location.hostname));
 if(!ehVelho&&!ehNovo&&!window.__gfMigraTeste)return;
 const E=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const DBS=["greenfish-arquivos","greenfish-levantamento","greenfish-aquaauto","greenfish-reg","greenfish-figuras","greenfish-fiscal"];
@@ -20258,9 +20596,9 @@ if(ehVelho){
   let W=null,pac=null,tm=0;
   const faixa=()=>{let el=document.getElementById("gf-mig");if(T(()=>sessionStorage.getItem("gf-migra-fechado"),null)){if(el)el.remove();return}
     const m=T(()=>JSON.parse(localStorage.getItem(KM)||"null"),null);if(!el){el=document.createElement("div");el.id="gf-mig";el.setAttribute("role","region");el.setAttribute("aria-label","Endereço novo do AuFish");document.body.appendChild(el)}
-    el.innerHTML=`<button type="button" class="mg-x" data-mg="x" aria-label="Fechar">✕</button>${m?`<b>✅ Seus dados já foram levados para greenfish.app.br</b><small>em ${new Date(m.em).toLocaleString("pt-BR")} (${m.n} itens). Use o endereço novo a partir de agora.</small>
-      <div class="mg-bt"><a class="mg-p" href="${NOVO}/" target="_blank" rel="noopener">🌐 Abrir greenfish.app.br</a><button type="button" data-mg="levar">↻ Levar de novo</button></div>`
-     :`<b>🌐 O AuFish tem endereço novo: greenfish.app.br</b><small>Leve os dados guardados neste aparelho (tanques, rastreabilidade, arquivos, fotos…) com um toque. O que está na sua conta na nuvem volta quando você entrar lá.</small>
+    el.innerHTML=`<button type="button" class="mg-x" data-mg="x" aria-label="Fechar">✕</button>${m?`<b>✅ Seus dados já foram levados para augreenfish.com.br</b><small>em ${new Date(m.em).toLocaleString("pt-BR")} (${m.n} itens). Use o endereço novo a partir de agora.</small>
+      <div class="mg-bt"><a class="mg-p" href="${NOVO}/" target="_blank" rel="noopener">🌐 Abrir augreenfish.com.br</a><button type="button" data-mg="levar">↻ Levar de novo</button></div>`
+     :`<b>🌐 O AuFish tem endereço novo: augreenfish.com.br</b><small>Leve os dados guardados neste aparelho (tanques, rastreabilidade, arquivos, fotos…) com um toque. O que está na sua conta na nuvem volta quando você entrar lá.</small>
       <div class="mg-bt"><button type="button" class="mg-p" data-mg="levar">📦 Levar meus dados para o endereço novo</button><button type="button" data-mg="baixar">⬇️ Baixar em arquivo</button></div>`}<small class="mg-st" aria-live="polite"></small>`};
   const msg=t=>{const s=document.querySelector("#gf-mig .mg-st");if(s)s.textContent=t};
   window.addEventListener("message",async e=>{if(e.origin!==NOVO||!e.data||typeof e.data!=="object")return;
@@ -20269,8 +20607,8 @@ if(ehVelho){
     if(e.data.t==="gf-mig-nao"){msg("Você cancelou no endereço novo. Nada foi mudado.")}});
   document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("#gf-mig [data-mg]");if(!b)return;const k=b.dataset.mg;
     if(k==="x"){T(()=>sessionStorage.setItem("gf-migra-fechado","1"));faixa();return}
-    if(k==="levar"){W=window.open(NOVO+"/?migrar=1","gf-novo");if(!W){msg("O navegador bloqueou a janela. Libere as janelas e toque de novo, ou use ⬇️ Baixar em arquivo.");return}
-      msg("Abrindo greenfish.app.br…");clearTimeout(tm);tm=setTimeout(()=>msg("A janela nova não respondeu. Se o app estiver instalado no celular, use ⬇️ Baixar em arquivo e depois 📥 Importar no endereço novo."),20000);return}
+    if(k==="levar"){W=window.open(NOVO+"/?migrar=1&de="+encodeURIComponent(location.origin),"gf-novo");if(!W){msg("O navegador bloqueou a janela. Libere as janelas e toque de novo, ou use ⬇️ Baixar em arquivo.");return}
+      msg("Abrindo augreenfish.com.br…");clearTimeout(tm);tm=setTimeout(()=>msg("A janela nova não respondeu. Se o app estiver instalado no celular, use ⬇️ Baixar em arquivo e depois 📥 Importar no endereço novo."),20000);return}
     if(k==="baixar"){msg("Juntando os dados…");try{const p=await pacote(),bl=new Blob([JSON.stringify(p)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(bl);a.download="greenfish-dados-do-aparelho.json";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
         msg(`Arquivo baixado (${tam(bl.size)}). No endereço novo, toque em 📥 Importar arquivo do endereço antigo.`)}catch(x){msg("Não consegui gerar o arquivo: "+(x.message||x))}}});
   /* só mostra a faixa quando o endereço novo já estiver no ar */
@@ -20280,14 +20618,14 @@ if(ehVelho){
 /* ===== endereço NOVO: recebe pela janela ou por arquivo ===== */
 if(ehNovo||window.__gfMigraTeste){
   const ov=(h)=>{let o=document.getElementById("gf-mig-ov");if(!h){if(o)o.remove();return}if(!o){o=document.createElement("div");o.id="gf-mig-ov";o.setAttribute("role","dialog");o.setAttribute("aria-label","Trazer dados do endereço antigo");document.body.appendChild(o)}o.innerHTML=`<div>${h}</div>`};
-  const fim=n=>{ov(`<h3>✅ Dados trazidos</h3><p>${n} itens do endereço antigo agora estão neste aparelho em greenfish.app.br. Entre na sua conta para ver também o que está na nuvem.</p><div class="mg-bt"><button type="button" class="mg-p" data-mg2="rec">Abrir o app</button></div>`)};
+  const fim=n=>{ov(`<h3>✅ Dados trazidos</h3><p>${n} itens do endereço antigo agora estão neste aparelho em augreenfish.com.br. Entre na sua conta para ver também o que está na nuvem.</p><div class="mg-bt"><button type="button" class="mg-p" data-mg2="rec">Abrir o app</button></div>`)};
   const imp=async p=>{const ja=temDados();if(ja&&!confirm("Você já trouxe dados do endereço antigo antes. Trazer de novo e substituir os que tiverem o mesmo nome?"))return -1;
     ov(`<h3>⏳ Trazendo os dados…</h3><p>Não feche esta janela.</p>`);return await aplica(p)};
-  const tela=()=>ov(`<h3>📦 Trazer os dados do endereço antigo</h3><p>${window.opener?"Aguardando o endereço antigo enviar os dados…":"Abra <b>jpribeiro-aqua.github.io/green-fish</b> neste aparelho e toque em <b>📦 Levar meus dados</b>. Ou importe o arquivo baixado lá:"}</p>
+  const tela=()=>ov(`<h3>📦 Trazer os dados do endereço antigo</h3><p>${window.opener?"Aguardando o endereço antigo enviar os dados…":"Abra <b>greenfish.app.br</b> neste aparelho e toque em <b>📦 Levar meus dados</b>. Ou importe o arquivo baixado lá:"}</p>
     <div class="mg-bt"><label class="mg-f">📥 Importar arquivo do endereço antigo<input type="file" accept=".json,application/json" data-mg2="arq" hidden></label><button type="button" data-mg2="x">Agora não</button></div><small class="mg-st2"></small>`);
   if(MIGRAR){let ok=false;const ping=()=>{if(ok||!window.opener)return;try{window.opener.postMessage({t:"gf-mig-pronto"},VELHO)}catch(e){}};
-    window.addEventListener("message",async e=>{if(e.origin!==VELHO||!e.data||e.data.t!=="gf-mig-dados"||ok)return;ok=true;
-      const p=e.data.p;if(!confirm(`Trazer para greenfish.app.br os dados deste aparelho no endereço antigo?\n\n${Object.keys(p.ls||{}).length} itens e ${(p.dbs||[]).length} banco(s) de arquivos.`)){try{e.source.postMessage({t:"gf-mig-nao"},VELHO)}catch(_){}ov("");return}
+    window.addEventListener("message",async e=>{if(!OLDS.includes(e.origin)||!e.data||e.data.t!=="gf-mig-dados"||ok)return;ok=true;
+      const p=e.data.p;if(!confirm(`Trazer para augreenfish.com.br os dados deste aparelho no endereço antigo?\n\n${Object.keys(p.ls||{}).length} itens e ${(p.dbs||[]).length} banco(s) de arquivos.`)){try{e.source.postMessage({t:"gf-mig-nao"},VELHO)}catch(_){}ov("");return}
       try{const n=await imp(p);if(n<0){ov("");return}try{e.source.postMessage({t:"gf-mig-ok",n},VELHO)}catch(_){}fim(n)}catch(x){ov(`<h3>Não consegui trazer os dados</h3><p>${E(x.message||x)}</p><div class="mg-bt"><button type="button" data-mg2="x">Fechar</button></div>`)}});
     const ini=()=>{tela();ping();let n=0;const t=setInterval(()=>{if(ok||++n>40){clearInterval(t);return}ping()},500)};if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",ini);else setTimeout(ini,300)}
   document.addEventListener("change",async e=>{const i=e.target.closest&&e.target.closest('[data-mg2="arq"]');if(!i||!i.files||!i.files[0])return;e.stopPropagation();
@@ -20295,7 +20633,7 @@ if(ehNovo||window.__gfMigraTeste){
   document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-mg2]");if(!b||b.dataset.mg2==="arq")return;if(b.dataset.mg2==="x"){ov("");T(()=>history.replaceState(null,"",location.pathname))}
     if(b.dataset.mg2==="rec"){location.replace(location.pathname)}});
   if(!MIGRAR){const ini=()=>setTimeout(()=>{if(temDados()||T(()=>localStorage.getItem("gf-migra-nunca"),null)||T(()=>sessionStorage.getItem("gf-migra-fechado"),null))return;
-      const el=document.createElement("div");el.id="gf-mig";el.innerHTML=`<button type="button" class="mg-x" data-mg3="x" aria-label="Fechar">✕</button><b>📦 Usava o AuFish no endereço antigo?</b><small>Traga os dados que ficaram guardados neste aparelho em jpribeiro-aqua.github.io.</small><div class="mg-bt"><button type="button" class="mg-p" data-mg3="ir">📦 Trazer meus dados</button><button type="button" data-mg3="nunca">Nunca usei</button></div>`;document.body.appendChild(el)},2500);
+      const el=document.createElement("div");el.id="gf-mig";el.innerHTML=`<button type="button" class="mg-x" data-mg3="x" aria-label="Fechar">✕</button><b>📦 Usava o AuFish no endereço antigo?</b><small>Traga os dados que ficaram guardados neste aparelho em greenfish.app.br.</small><div class="mg-bt"><button type="button" class="mg-p" data-mg3="ir">📦 Trazer meus dados</button><button type="button" data-mg3="nunca">Nunca usei</button></div>`;document.body.appendChild(el)},2500);
     if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",ini);else ini();
     document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-mg3]");if(!b)return;const el=document.getElementById("gf-mig");if(el)el.remove();if(b.dataset.mg3==="x"){T(()=>sessionStorage.setItem("gf-migra-fechado","1"));return}if(b.dataset.mg3==="nunca"){T(()=>localStorage.setItem("gf-migra-nunca","1"));return}tela()})}
   window.gfMigraTela=tela;
