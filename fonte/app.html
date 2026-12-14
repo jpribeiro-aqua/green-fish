@@ -1233,6 +1233,9 @@ body.has-bnav .imp-box{bottom:76px}
   #gfc .gfc-hero .gfc-lbl{font-size:11px;color:var(--gfc-cinza);margin-top:4px;text-transform:uppercase;letter-spacing:.4px;font-weight:700}
   #gfc .gfc-hero.gfc-azul{background:var(--gfc-azulbg);border-color:var(--gfc-linha)}#gfc .gfc-hero.gfc-azul .gfc-big{color:var(--gfc-azul)}
   #gfc .gfc-aviso{background:var(--gfc-vc);border:1px solid var(--gfc-linha);border-radius:11px;padding:10px 12px;font-size:12px;color:var(--gfc-tinta);margin-top:10px}
+  #gfc .gfc-proj{display:flex;align-items:center;gap:10px;justify-content:space-between;background:var(--gfc-azulbg);border:1px solid var(--gfc-linha);border-radius:11px;padding:9px 12px;font-size:12.5px;margin:0 0 10px}
+  #gfc .gfc-proj b{color:var(--gfc-azul)}
+  #gfc .gfc-proj button{border:1.5px solid var(--gfc-azul);background:var(--gfc-card);color:var(--gfc-azul);font-weight:800;font-size:12px;border-radius:9px;padding:6px 12px;cursor:pointer;white-space:nowrap}
   #gfc .gfc-apoio{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   #gfc .gfc-apoio .gfc-box{border:1px solid var(--gfc-linha);border-radius:11px;padding:10px 12px}
   #gfc .gfc-apoio .gfc-box .gfc-bn{font-size:11.5px;color:var(--gfc-cinza);font-weight:600}
@@ -1325,7 +1328,11 @@ body.has-bnav .imp-box{bottom:76px}
     <div class="gfc-view" id="gfc-view-ras">
       <div class="gfc-c">
         <h4><span class="gfc-n">1</span> Carga do sistema</h4>
-        <p class="gfc-cap">O motor do cálculo é a ração total do sistema (soma dos tanques).</p>
+        <p class="gfc-cap">A ração vem da Calculadora do projeto (biomassa × arraçoamento). Você pode ajustar.</p>
+        <div id="gfc-ras-proj" class="gfc-proj" style="display:none">
+          <span>📊 Calculadora do projeto: <b id="gfc-ras-projv">—</b></span>
+          <button type="button" id="gfc-ras-projuse">Usar</button>
+        </div>
         <label>Ração total <span class="gfc-h">(kg/dia)</span></label>
         <input type="number" id="gfc-ras-rt" value="107" min="0" step="0.1" inputmode="decimal">
         <details class="gfc-adv">
@@ -1380,6 +1387,7 @@ body.has-bnav .imp-box{bottom:76px}
           <div class="gfc-res"><span class="gfc-k">Área de nitrificação</span><span class="gfc-v" id="gfc-ras-marea">—</span></div>
           <div class="gfc-res"><span class="gfc-k">Volume de mídia</span><span class="gfc-v" id="gfc-ras-mvmid">—</span></div>
           <div class="gfc-res"><span class="gfc-k">Volume do reator</span><span class="gfc-v" id="gfc-ras-mreat">—</span></div>
+          <p class="gfc-muted" id="gfc-ras-projmid" style="margin:8px 0 0"></p>
           <details class="gfc-adv">
             <summary>Ajustar parâmetros da mídia</summary>
             <div class="gfc-g2" style="margin-top:8px">
@@ -1414,7 +1422,7 @@ body.has-bnav .imp-box{bottom:76px}
       $('gfc-nav-ras').classList.toggle('on',v==='ras');
     }
     on('gfc-nav-bi',function(){sw('bi');});
-    on('gfc-nav-ras',function(){sw('ras');});
+    on('gfc-nav-ras',function(){sw('ras');syncProj();});
 
     /* ---- BALANÇO IÔNICO ---- */
     var SIS='viveiro', PAD={viveiro:{alc:60,dur:80},ras:{alc:120,dur:200}};
@@ -1466,6 +1474,29 @@ body.has-bnav .imp-box{bottom:76px}
     on('gfc-bi-calc',biCalc);
 
     /* ---- DIMENSIONAMENTO RAS ---- */
+    // lê a ração/dia (r.QR) calculada pela Calculadora do projeto, via KPI #k-qr
+    function appNum(id){
+      try{var el=document.getElementById(id); if(!el)return null;
+        var s=(el.textContent||''); if(/^\s*[–-]\s*$/.test(s))return null;
+        s=s.replace(/kg.*/i,'').replace(/m³.*/i,'').replace(/[^\d.,]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.');
+        var v=parseFloat(s); return (isFinite(v)&&v>0)?v:null;
+      }catch(e){return null;}
+    }
+    function appRacao(){
+      try{if(typeof dashState!=='undefined'&&dashState&&dashState.ok&&dashState.r&&isFinite(dashState.r.QR)&&dashState.r.QR>0)return dashState.r.QR;}catch(e){}
+      return appNum('k-qr');
+    }
+    var rtTouched=false;
+    var rtEl=document.getElementById('gfc-ras-rt'); if(rtEl)rtEl.addEventListener('input',function(){rtTouched=true;});
+    function syncProj(){
+      var q=appRacao(), box=$('gfc-ras-proj');
+      if(q){
+        $('gfc-ras-projv').textContent=F(q,1)+' kg/dia';
+        box.style.display='';
+        if(!rtTouched){ $('gfc-ras-rt').value=F(q,1).replace(/\./g,'').replace(',','.'); }
+      } else { box.style.display='none'; }
+    }
+    on('gfc-ras-projuse',function(){var q=appRacao();if(q){$('gfc-ras-rt').value=(''+Math.round(q*10)/10);rtTouched=false;rasCalc();}});
     function rasCalc(){
       var RT=N('gfc-ras-rt'); if(RT<=0){alert('Informe a ração total.');return;}
       var kO2=N('gfc-ras-ko2'),kCV=N('gfc-ras-kcv'),marg=N('gfc-ras-kmarg');
@@ -1480,12 +1511,16 @@ body.has-bnav .imp-box{bottom:76px}
       var tanKg=RT*prot*0.092,tanG=tanKg*1000,area=nit>0?tanG/nit:0,vmid=ssa>0?area/ssa:0,reat=fill>0?vmid/fill:0;
       $('gfc-ras-mtan').textContent=F(tanKg,2)+' kg/dia'; $('gfc-ras-marea').textContent=F(area,0)+' m²';
       $('gfc-ras-mvmid').textContent=F(vmid,1)+' m³'; $('gfc-ras-mreat').textContent=F(reat,1)+' m³'; $('gfc-ras-mmid').textContent=F(vmid,1);
+      var vmApp=appNum('k-vm'); $('gfc-ras-projmid').textContent=vmApp?('Volume de mídia pela Calculadora do projeto: '+F(vmApp,1)+' m³ (método por área superficial).'):'';
       $('gfc-ras-res').style.display='block';
     }
     on('gfc-ras-calc',rasCalc);
     on('gfc-ras-usarbio',function(){var b=N('gfc-ras-bio'),t=N('gfc-ras-taxa');if(b>0&&t>0){$('gfc-ras-rt').value=(b*t/100).toFixed(1);rasCalc();}});
 
-    biInfo(); biCalc(); rasCalc();
+    biInfo(); biCalc(); syncProj(); rasCalc();
+    // re-sincroniza a ração do projeto quando a Calculadora recalcula (debounce único)
+    var syncTimer=null;
+    try{ var vc=root.closest('#view-calc'); if(vc) vc.addEventListener('input',function(){clearTimeout(syncTimer);syncTimer=setTimeout(syncProj,400);},true); }catch(e){}
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start); else start();
 })();
