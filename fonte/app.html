@@ -9627,20 +9627,48 @@ function gfIcoCss(){ if(document.getElementById("gf-ico-css"))return; var s=docu
  +".gf-ico-so .tab[data-view]{font-size:0!important;gap:0;padding-left:12px;padding-right:12px}"
  +".gf-ico-so .tab[data-view] .gf-tico svg{width:21px;height:21px}"
 +".gf-so-prop #pj-novo,.gf-so-prop #pj-blank,.gf-so-prop #pj-blank-ok,.gf-so-prop #pj-fechar,.gf-so-prop #pj-fechar-ok,.gf-so-prop label[for=pj-imp],.gf-so-prop #pj-imp,.gf-so-prop .pj-lixo,.gf-so-prop .pj-tab [data-pj=del],.gf-so-prop .pj-tab [data-pj=del-ok]{display:none!important}"
+ +".gf-at-list{display:flex;flex-direction:column;gap:10px}"
+ +".gf-at-item{border:1px solid rgba(15,121,108,.18);border-radius:16px;background:#fff;overflow:hidden}"
+ +".gf-at-item.open{border-color:rgba(15,121,108,.42)}"
+ +".gf-at-head{width:100%;display:flex;align-items:center;gap:12px;padding:14px;border:0;background:transparent;cursor:pointer;color:#13302c;font:700 .92rem system-ui,-apple-system,sans-serif;text-align:left}"
+ +".gf-at-ic{flex:0 0 auto;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:radial-gradient(circle at 50% 35%,rgba(47,211,156,.22),rgba(15,121,108,.10));border:1.5px solid rgba(15,121,108,.32);color:#0f796c}"
+ +".gf-at-ic svg{width:20px;height:20px}"
+ +".gf-at-item.open .gf-at-ic{background:linear-gradient(135deg,#0f796c,#2fd39c);border-color:transparent;color:#fff}"
+ +".gf-at-nm{flex:1}"
+ +".gf-at-ar{flex:0 0 auto;color:#5b7a74;transition:transform .28s ease;font-size:1.25rem;line-height:1}"
+ +".gf-at-item.open .gf-at-ar{transform:rotate(90deg);color:#0f796c}"
+ +".gf-at-pan{padding:0}"
+ +".gf-at-item.open .gf-at-pan{padding:0 10px 12px}"
+ +".gf-at-shown{display:block!important}"
  +"@media (prefers-color-scheme:dark){.gf-atalhos{background:rgba(15,121,108,.12);border-color:rgba(47,211,156,.25)}.gf-at-card{background:#0e1c1a;color:#e9f2ef;border-color:rgba(47,211,156,.2)}.gf-at-tit{color:#2fd39c}.gf-at-card svg{color:#2fd39c;border-color:rgba(47,211,156,.35)}}";
  document.head.appendChild(s);
 }
+/* v437: grade de atalhos do Essencial em acordeao — cada icone abre o assunto ali dentro */
+var GF_AT_OPEN=null;
+function gfAtView(v){return document.getElementById("view-"+v);}
+function gfAtPh(v){var view=gfAtView(v);if(!view)return null;var ph=document.getElementById("gf-ph-"+v);if(!ph){ph=document.createElement("div");ph.id="gf-ph-"+v;ph.hidden=true;try{view.parentNode.insertBefore(ph,view);}catch(e){return null;}}return ph;}
+function gfAtRestore(){if(!GF_AT_OPEN)return;var v=GF_AT_OPEN;GF_AT_OPEN=null;var view=gfAtView(v),ph=document.getElementById("gf-ph-"+v);try{if(view){view.classList.remove("gf-at-shown");view.hidden=true;if(ph&&ph.parentNode)ph.parentNode.insertBefore(view,ph);}}catch(e){}try{var it=document.querySelector('#gf-atalhos .gf-at-item[data-at="'+v+'"]');if(it){it.classList.remove("open");var h=it.querySelector(".gf-at-head");if(h)h.setAttribute("aria-expanded","false");}}catch(e){}}
+function gfAtOpen(v){if(GF_AT_OPEN===v){gfAtRestore();return;}gfAtRestore();var it=document.querySelector('#gf-atalhos .gf-at-item[data-at="'+v+'"]'),pan=it&&it.querySelector(".gf-at-pan"),view=gfAtView(v);if(!it||!pan||!view)return;gfAtPh(v);try{setView(v);}catch(e){}view.hidden=false;view.classList.add("gf-at-shown");pan.appendChild(view);it.classList.add("open");var h=it.querySelector(".gf-at-head");if(h)h.setAttribute("aria-expanded","true");GF_AT_OPEN=v;setTimeout(function(){try{it.scrollIntoView({behavior:"smooth",block:"start"});}catch(e){}},130);}
+try{document.addEventListener("click",function(e){try{if(e.target.closest&&e.target.closest("[data-at-exp]"))return;if(e.target.closest&&e.target.closest('.tab[data-view],.bnav [data-bv],.msheet [data-sv],[data-goto]'))gfAtRestore();}catch(_){}},true);}catch(e){}
 function gfGradeAtalhos(on){
  var host=document.getElementById("gf-atalhos");
- if(!on){ if(host)host.hidden=true; return; }
+ if(!on){ if(host){gfAtRestore();host.hidden=true;} return; }
  if(!host){ host=document.createElement("section"); host.id="gf-atalhos"; host.className="gf-atalhos";
    var anchor=document.querySelector("nav.tabs");
    if(anchor&&anchor.parentNode){ anchor.parentNode.insertBefore(host, anchor.nextSibling); } else { return; } }
+ var vs=[];
+ ALL.forEach(function(p){ var v=p[0]; if(v==="proj"||v==="users")return; if(!ICO[v])return; if(window.abaPermitida&&!window.abaPermitida(v))return; vs.push(p); });
+ if(!vs.length){host.hidden=true;return;}
  host.hidden=false;
- var cards=[];
- ALL.forEach(function(p){ var v=p[0]; if(v==="proj"||v==="users")return; if(!ICO[v])return; if(window.abaPermitida&&!window.abaPermitida(v))return; cards.push('<button type="button" class="gf-at-card" data-goto="'+v+'">'+svg(v)+'<span>'+p[1]+'</span></button>'); });
- if(!cards.length){host.hidden=true;return;}
- host.innerHTML='<div class="gf-at-tit">Atalhos do seu plano</div><div class="gf-at-grid">'+cards.join("")+'</div>';
+ var key=vs.map(function(p){return p[0];}).join(",");
+ if(host.__gfAtKey===key && host.querySelector(".gf-at-list")) return;
+ gfAtRestore(); host.__gfAtKey=key;
+ var items=vs.map(function(p){var v=p[0];
+   if(v==="aqua") return '<div class="gf-at-item gf-at-nav"><button type="button" class="gf-at-head" data-goto="aqua"><span class="gf-at-ic">'+svg(v)+'</span><span class="gf-at-nm">'+p[1]+'</span><span class="gf-at-ar" aria-hidden="true">\u203a</span></button></div>';
+   return '<div class="gf-at-item" data-at="'+v+'"><button type="button" class="gf-at-head" data-at-exp="'+v+'" aria-expanded="false"><span class="gf-at-ic">'+svg(v)+'</span><span class="gf-at-nm">'+p[1]+'</span><span class="gf-at-ar" aria-hidden="true">\u203a</span></button><div class="gf-at-pan"></div></div>';
+ }).join("");
+ host.innerHTML='<div class="gf-at-tit">Atalhos do seu plano \u00b7 toque para abrir</div><div class="gf-at-list">'+items+'</div>';
+ if(!host.__gfAtBound){host.__gfAtBound=1;host.addEventListener("click",function(e){var h=e.target.closest&&e.target.closest("[data-at-exp]");if(h){e.preventDefault();gfAtOpen(h.getAttribute("data-at-exp"));}});}
 }
 function gfIconarAbas(){
  try{ var on=gfAssinante(); gfIcoCss(); document.body.classList.toggle("gf-iconado",on);var _so=on&&gfIconSo();document.body.classList.toggle("gf-ico-so",_so);document.body.classList.toggle("gf-so-prop",_so);if(_so){try{document.querySelectorAll('.tab[data-view]').forEach(function(t){t.title=(t.textContent||"").trim()})}catch(e){}}
