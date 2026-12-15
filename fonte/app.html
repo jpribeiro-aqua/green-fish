@@ -7713,7 +7713,7 @@ const rd=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?
 const wr=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
 const dataBR=t=>{if(!t)return"—";const d=new Date(t);return d.toLocaleDateString("pt-BR")+" "+d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})};
 const SIT={ativo:["Ativo","ok"],pendente:["Aguardando aprovação","wait"],suspenso:["Suspenso","bad"],cancelado:["Cancelado pelo administrador","bad"],cancelada:["Inscrição cancelada pelo usuário","off"],sem:["Sem inscrição","off"]};
-const ABAS=[["calc","Calculadora","Calculadora"],["local","Local e viabilidade","Local"],["topo","Levantamentos e projetos","Levantamentos"],["gest","AquaGestão","AquaGestão"],["dados","Análise de dados","Dados"],["repro","Reprodução","Reprodução"],["aqua","AquaNictemeral","Aqua"],["bio","Biomassa total em tempo real","Biomassa"],["racao","Arraçoamento","Arraçoamento"],["dash","Painel","Painel"],["fin","Financeiro","Financeiro"]];
+const ABAS=[["calc","Calculadora","Calculadora"],["local","Local e viabilidade","Local"],["topo","Levantamentos e projetos","Levantamentos"],["gest","AquaGestão","AquaGestão"],["dados","Análise de dados","Dados"],["repro","Reprodução","Reprodução"],["aqua","AquaNictemeral","Aqua"],["bio","Biomassa total em tempo real","Biomassa"],["racao","Arraçoamento","Arraçoamento"],["dash","Painel","Painel"],["benef","Beneficiamento do pescado","Beneficiamento"],["fin","Financeiro","Financeiro"]];
 const SO_ADMIN=["local"];          // Local e viabilidade: só administrador. Calculadora pode ir no pacote (modo só-entrada para assinantes)
 const ABAS_USU=ABAS.filter(a=>!SO_ADMIN.includes(a[0]));
 const LPLANO=PK+"-planos";
@@ -7722,7 +7722,7 @@ const EQK="ras-equipe",codOk=c=>/^[0-9a-f]{8}$/.test(c||"");
 try{const q=(new URLSearchParams(location.search).get("equipe")||"").toLowerCase();if(codOk(q))localStorage.setItem(EQK,q)}catch(e){}
 const eqAbas=c=>codOk(c)&&Array.isArray(st.equipesAbas[c])?st.equipesAbas[c]:null;
 const linkApp=()=>((window.RAS_CONFIG&&RAS_CONFIG.appUrl)||(location.origin+location.pathname));
-const PADRAO0=["aqua","bio","racao","dash"],LABAS=PK+"-abas",LABASP=PK+"-abas-padrao";
+const PADRAO0=["aqua","bio","racao","dash","benef"],LABAS=PK+"-abas",LABASP=PK+"-abas-padrao";
 const abasTxt=l=>{if(!l)return "Todas";l=l.filter(v=>!SO_ADMIN.includes(v));return l.length?ABAS_USU.filter(a=>l.includes(a[0])).map(a=>a[2]).join(", "):"Nenhuma (só Projetos)"};
 const abasForm=(key,sel)=>`<div class="us-abas" data-abas="${esc(key)}" role="group" aria-label="Abas liberadas">${ABAS_USU.map(([v,t])=>`<label><input type="checkbox" value="${v}"${sel.includes(v)?" checked":""}> ${t}</label>`).join("")}</div>`;
 const abasFormAdm=(key,sel)=>`<div class="us-abas" data-abas="${esc(key)}" role="group" aria-label="Abas do administrador">${ABAS.map(([v,t])=>`<label><input type="checkbox" value="${v}"${sel.includes(v)?" checked":""}> ${t}</label>`).join("")}</div>`;
