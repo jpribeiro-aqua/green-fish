@@ -9610,6 +9610,7 @@ function gfIcoCss(){ if(document.getElementById("gf-ico-css"))return; var s=docu
  +".gf-at-card:hover{border-color:#0f796c}"
  +".gf-ico-so .tab[data-view]{font-size:0!important;gap:0;padding-left:12px;padding-right:12px}"
  +".gf-ico-so .tab[data-view] .gf-tico svg{width:21px;height:21px}"
++".gf-so-prop #pj-novo,.gf-so-prop #pj-blank,.gf-so-prop #pj-blank-ok,.gf-so-prop #pj-fechar,.gf-so-prop #pj-fechar-ok,.gf-so-prop label[for=pj-imp],.gf-so-prop #pj-imp,.gf-so-prop .pj-lixo,.gf-so-prop .pj-tab [data-pj=del],.gf-so-prop .pj-tab [data-pj=del-ok]{display:none!important}"
  +"@media (prefers-color-scheme:dark){.gf-atalhos{background:rgba(15,121,108,.12);border-color:rgba(47,211,156,.25)}.gf-at-card{background:#0e1c1a;color:#e9f2ef;border-color:rgba(47,211,156,.2)}.gf-at-tit{color:#2fd39c}.gf-at-card svg{color:#2fd39c;border-color:rgba(47,211,156,.35)}}";
  document.head.appendChild(s);
 }
@@ -9626,7 +9627,7 @@ function gfGradeAtalhos(on){
  host.innerHTML='<div class="gf-at-tit">Atalhos do seu plano</div><div class="gf-at-grid">'+cards.join("")+'</div>';
 }
 function gfIconarAbas(){
- try{ var on=gfAssinante(); gfIcoCss(); document.body.classList.toggle("gf-iconado",on);var _so=on&&gfIconSo();document.body.classList.toggle("gf-ico-so",_so);if(_so){try{document.querySelectorAll('.tab[data-view]').forEach(function(t){t.title=(t.textContent||"").trim()})}catch(e){}}
+ try{ var on=gfAssinante(); gfIcoCss(); document.body.classList.toggle("gf-iconado",on);var _so=on&&gfIconSo();document.body.classList.toggle("gf-ico-so",_so);document.body.classList.toggle("gf-so-prop",_so);if(_so){try{document.querySelectorAll('.tab[data-view]').forEach(function(t){t.title=(t.textContent||"").trim()})}catch(e){}}
   if(on){ document.querySelectorAll('.tab[data-view]').forEach(function(t){ if(t.querySelector(".gf-tico"))return; var v=t.dataset.view; if(!ICO[v])return; var s=document.createElement("span"); s.className="gf-tico"; s.setAttribute("aria-hidden","true"); s.innerHTML=svg(v); t.insertBefore(s,t.firstChild); }); }
   gfGradeAtalhos(on);
  }catch(e){}
