@@ -7563,8 +7563,11 @@ async function importar(file){
 /* ---- login ---- */
 /* ---- tela ---- */
 const R$=v=>"R$ "+fmt(v,0);
+function soPropriedade(){try{if(/[?&](essencial=1|pacote=essencial)/.test(location.search))return true;return Auth.ok()&&!(Auth.dono&&Auth.dono())&&!st.owner&&!(st.meuAcesso&&st.meuAcesso.plano==="avancada")}catch(e){return false}}
 function draw(){
   if(el.hidden&&st.mode!=="init"){return}
+  const sp=soPropriedade();
+  if(sp&&st.mode==="nuvem"&&logado()&&st.list&&st.list.length&&!draw.__abrindo){const c0=atual(),aberto=c0&&c0.id&&c0.modo===st.mode&&st.list.some(p=>p.id===c0.id);if(!aberto){draw.__abrindo=1;const mr=st.list.slice().sort((a,b)=>(b.atualizadoEm||0)-(a.atualizadoEm||0))[0];if(mr){abrir(mr.id);return}}}
   const c=atual(),cli=c&&c.uid&&c.modo===st.mode&&ehDono()?c:null,cur=cli||(c&&c.modo===st.mode&&!c.uid?st.list.find(p=>p.id===c.id):null);
   const cardLogin= st.mode==="init"?`<div class="pj-body"><p class="muted">Verificando sua conta…</p></div>`:
     !logado()?Auth.loginHTML("pj"):
@@ -7592,14 +7595,13 @@ function draw(){
        <div class="pj-btns"><button type="button" class="btn solid" id="pj-salvar"${dis}>${cli?"Salvar no projeto do cliente":cur?"Salvar alterações":"Salvar projeto"}</button>${cur?`<button type="button" class="btn" id="pj-novo"${dis}>Salvar como novo</button>`:""}<button type="button" class="btn" id="pj-exp-atual">Exportar .json</button>${cur&&!cli?(cf&&cf.t==="fechar"?`<button type="button" class="btn warn" id="pj-fechar-ok">Confirmar: salvar e fechar “${esc(cur.nome)}”</button><button type="button" class="btn" data-pj="cancel">Cancelar</button>`:`<button type="button" class="btn warn" id="pj-fechar"${dis}>✕ Fechar projeto</button>`):""}
          ${cf&&cf.t==="blank"?`<button type="button" class="btn warn" id="pj-blank-ok">Confirmar: começar do zero</button><button type="button" class="btn" data-pj="cancel">Cancelar</button>`:`<button type="button" class="btn" id="pj-blank"${dis}>Novo projeto em branco</button>`}</div>
        ${logado()?`<p class="muted">Salva a fotografia de todas as abas: Local e viabilidade, Calculadora, AquaNictemeral (tanques/viveiros e leituras), Biomassa, Arraçoamento e camarão por fases.</p>`:`<p class="muted">Faça o login na aba Usuários e acesso para salvar projetos.</p>`}
-     </div></section>`+
-  `<section class="card wide"><div class="card-head"><i class="n">2</i><h2>Projetos salvos<span>${logado()?`${st.list.length} projeto${st.list.length===1?"":"s"} ${st.mode==="nuvem"?"na sua conta":"de "+esc(st.uname)}`:"Entre para ver"}</span></h2>
+     </div></section>`+(sp?"":`<section class="card wide"><div class="card-head"><i class="n">2</i><h2>Projetos salvos<span>${logado()?`${st.list.length} projeto${st.list.length===1?"":"s"} ${st.mode==="nuvem"?"na sua conta":"de "+esc(st.uname)}`:"Entre para ver"}</span></h2>
        <div class="pj-tools"><div class="inp"><input id="pj-busca" placeholder="Buscar por nome, local ou espécie" value="${esc(st.filtro)}" aria-label="Buscar projetos"${dis}></div><label class="btn" for="pj-imp"${logado()?"":' aria-disabled="true"'}>Importar .json</label><input type="file" id="pj-imp" accept=".json,application/json" hidden${dis}></div></div>
      ${!logado()?`<p class="pj-body muted">Faça o login na aba Usuários e acesso para ver e salvar os seus projetos.</p>`:
        !st.list.length?`<p class="pj-body muted">Nenhum projeto salvo ainda. Preencha as abas, dê um nome no item 2 e clique em Salvar projeto.</p>`:
        !lista.length?`<p class="pj-body muted">Nenhum projeto corresponde à busca.</p>`:
        `<div class="scroll"><table class="pj-tab"><thead><tr><th>Projeto</th><th>Local e sistema</th><th class="num">VPL</th><th class="num">Atualizado</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>`}
-     <div class="card-foot">Abrir um projeto substitui os dados que estão nas abas agora: salve antes o que quiser manter. O VPL mostrado é o calculado em Local e viabilidade no momento em que o projeto foi salvo.</div></section>`+todosHTML()+lixoHTML();
+     <div class="card-foot">Abrir um projeto substitui os dados que estão nas abas agora: salve antes o que quiser manter. O VPL mostrado é o calculado em Local e viabilidade no momento em que o projeto foi salvo.</div></section>`)+todosHTML()+lixoHTML();
   bind();
 }
 function bind(){
