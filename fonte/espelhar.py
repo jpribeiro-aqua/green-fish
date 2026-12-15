@@ -9,14 +9,14 @@ Depois: GitHub Desktop › greenfish-app › Commit › Push.
 import os, re, shutil, sys
 AQUI = os.path.dirname(os.path.abspath(__file__)); RAIZ = os.path.dirname(AQUI)
 DEST = os.path.join(os.path.dirname(RAIZ), "greenfish-app")
-DOMINIO = "greenfish.app.br"
+DOMINIO = "augreenfish.com.br"
 ARQS = ["index.html", "sw.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "maskable-512.png", "apple-touch-icon.png", "favicon-64.png"]
 if not os.path.isdir(DEST): sys.exit(f"Não achei a pasta {DEST}")
 for a in ARQS:
     shutil.copyfile(os.path.join(RAIZ, a), os.path.join(DEST, a))
 cfg = open(os.path.join(RAIZ, "config.js"), encoding="utf8").read()
 if "appUrl" in cfg: cfg = re.sub(r'appUrl:\s*"[^"]*"', f'appUrl: "https://{DOMINIO}/"', cfg)
-else: cfg = cfg.replace("adminNoCelular: false", f'adminNoCelular: false,\n  appUrl: "https://{DOMINIO}/"', 1)
+else: cfg = re.sub(r"(adminNoCelular:\s*(?:true|false))", lambda m: m.group(1)+f',\n  appUrl: "https://{DOMINIO}/"', cfg, count=1)
 open(os.path.join(DEST, "config.js"), "w", encoding="utf8").write(cfg)
 open(os.path.join(DEST, "CNAME"), "w").write(DOMINIO + "\n")
 v = re.search(r'const VERSAO = "([^"]+)"', open(os.path.join(RAIZ, "sw.js"), encoding="utf8").read())

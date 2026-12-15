@@ -10,6 +10,19 @@
  window.__gfPrevIframe=true;window.RAS_SB_FACTORY=undefined}catch(e){}})();
 </script>
 <script>
+/* v434: acesso canonico — o app so deve ser usado em augreenfish.com.br.
+   Fora dele (ex.: greenfish-app.pages.dev) redireciona mantendo caminho/busca/ancora.
+   Nao roda no iframe de pre-visualizacao nem em localhost/arquivo local. */
+(function(){try{
+  if(window.top!==window.self||window.__gfPrevIframe)return;
+  if(location.protocol!=="https:")return;
+  var h=location.hostname, ok="augreenfish.com.br";
+  if(h===ok)return;
+  if(/^(localhost|127\.0\.0\.1|\[?::1\]?|0\.0\.0\.0)$/.test(h)||/\.local$/.test(h))return;
+  location.replace("https://"+ok+location.pathname+location.search+location.hash);
+}catch(e){}})();
+</script>
+<script>
 /* v208: mostra na tela qualquer erro do app, com botão para copiar e mandar ao suporte */
 (()=>{const vistos=new Set();let box=null;function mostra(msg){msg=String(msg||"erro desconhecido").slice(0,600);if(vistos.has(msg)||vistos.size>8)return;vistos.add(msg);
   if(!box){box=document.createElement("div");box.id="gf-err";box.setAttribute("role","alert");document.body.appendChild(box)}
