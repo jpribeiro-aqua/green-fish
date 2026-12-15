@@ -7780,6 +7780,7 @@ window.projGate=function(){
 const admCelBloq=()=>Auth.basica()&&!st.adminCelular;
 const planoAvancado=ac=>!!(ac&&ac.plano==="avancada");
 function abasPermitidas(){
+  if(/[?&](essencial=1|pacote=essencial)/.test(location.search))return ["calc"].concat(PADRAO0);
   if(st.mode==="init")return null;
   if(st.mode==="nuvem"){if(st.owner&&Auth.ok()&&!admCelBloq())return (Auth.supa()&&!Auth.dono())?abasAdm(st.meuAcesso):null;const ac=st.meuAcesso;if(Auth.ok()&&!st.owner&&planoAvancado(ac))return null;return Auth.ok()&&ac&&Array.isArray(ac.abas)?ac.abas:(eqAbas(st.minha&&st.minha.equipe)||st.padrao)}
   if(!Auth.basica()&&(!Auth.admExiste()||Auth.admOk()))return null;
@@ -7789,7 +7790,7 @@ function abasPermitidas(){
 const sempre=v=>v==="proj"||v==="users";
 /* conta na nuvem sem aprovação (ou sem login): só a aba Usuários e acesso, com o aviso de aguardando aprovação */
 function bloqueado(){if(st.mode!=="nuvem")return false;if(!Auth.ok())return true;if(prazoBloq()||pagBloq())return true;if(st.owner)return false;return !window.projGate().ok}
-window.abaPermitida=v=>{if(bloqueado())return v==="users";const p=abasPermitidas();if(sempre(v)||!p)return true;if(SO_ADMIN.includes(v)&&!(st.mode==="nuvem"&&st.owner&&Auth.ok()))return false;return p.includes(v)};
+window.abaPermitida=v=>{if(/[?&](essencial=1|pacote=essencial)/.test(location.search))return v==="proj"||v==="users"||v==="calc"||PADRAO0.includes(v);if(bloqueado())return v==="users";const p=abasPermitidas();if(sempre(v)||!p)return true;if(SO_ADMIN.includes(v)&&!(st.mode==="nuvem"&&st.owner&&Auth.ok()))return false;return p.includes(v)};
 function aplicarAbas(){
   const ok=window.abaPermitida;
   document.querySelectorAll(".tab[data-view]").forEach(t=>t.hidden=!ok(t.dataset.view));
@@ -9596,7 +9597,8 @@ const ALL=[["calc","Calculadora"],["local","Local e viabilidade"],["topo","Levan
 
 /* === v417 abas iconadas (inicio) === */
 /* v417: abas com ícone + grade de atalhos — só para assinantes do pacote (não dono/admin) */
-function gfAssinante(){try{if(/[?&]icones=1/.test(location.search))return true;return Auth.ok()&&!(Auth.dono&&Auth.dono());}catch(e){return false;}}
+function gfAssinante(){try{if(/[?&](icones=1|essencial=1|pacote=essencial)/.test(location.search))return true;return Auth.ok()&&!(Auth.dono&&Auth.dono());}catch(e){return false;}}
+function gfIconSo(){try{if(/[?&](essencial=1|pacote=essencial)/.test(location.search))return true;return Auth.ok()&&!(Auth.dono&&Auth.dono())&&!st.owner&&!(st.meuAcesso&&st.meuAcesso.plano==="avancada");}catch(e){return false;}}
 function gfIcoCss(){ if(document.getElementById("gf-ico-css"))return; var s=document.createElement("style"); s.id="gf-ico-css";
  s.textContent=".gf-iconado .tab[data-view]{display:inline-flex;align-items:center;gap:.45em}"
  +".gf-tico{display:inline-flex;align-items:center;color:var(--brand,#0f796c)}.gf-tico svg{width:18px;height:18px}"
@@ -9606,6 +9608,8 @@ function gfIcoCss(){ if(document.getElementById("gf-ico-css"))return; var s=docu
  +".gf-at-card{display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px 8px;border:1px solid rgba(15,121,108,.18);border-radius:18px;background:#fff;cursor:pointer;color:#13302c;font:600 .76rem system-ui,-apple-system,sans-serif;text-align:center;line-height:1.15}"
  +".gf-at-card svg{width:30px;height:30px;padding:13px;border-radius:50%;box-sizing:content-box;background:radial-gradient(circle at 50% 35%,rgba(47,211,156,.22),rgba(15,121,108,.10));border:1.5px solid rgba(15,121,108,.32);color:#0f796c}"
  +".gf-at-card:hover{border-color:#0f796c}"
+ +".gf-ico-so .tab[data-view]{font-size:0!important;gap:0;padding-left:12px;padding-right:12px}"
+ +".gf-ico-so .tab[data-view] .gf-tico svg{width:21px;height:21px}"
  +"@media (prefers-color-scheme:dark){.gf-atalhos{background:rgba(15,121,108,.12);border-color:rgba(47,211,156,.25)}.gf-at-card{background:#0e1c1a;color:#e9f2ef;border-color:rgba(47,211,156,.2)}.gf-at-tit{color:#2fd39c}.gf-at-card svg{color:#2fd39c;border-color:rgba(47,211,156,.35)}}";
  document.head.appendChild(s);
 }
@@ -9622,7 +9626,7 @@ function gfGradeAtalhos(on){
  host.innerHTML='<div class="gf-at-tit">Atalhos do seu plano</div><div class="gf-at-grid">'+cards.join("")+'</div>';
 }
 function gfIconarAbas(){
- try{ var on=gfAssinante(); gfIcoCss(); document.body.classList.toggle("gf-iconado",on);
+ try{ var on=gfAssinante(); gfIcoCss(); document.body.classList.toggle("gf-iconado",on);var _so=on&&gfIconSo();document.body.classList.toggle("gf-ico-so",_so);if(_so){try{document.querySelectorAll('.tab[data-view]').forEach(function(t){t.title=(t.textContent||"").trim()})}catch(e){}}
   if(on){ document.querySelectorAll('.tab[data-view]').forEach(function(t){ if(t.querySelector(".gf-tico"))return; var v=t.dataset.view; if(!ICO[v])return; var s=document.createElement("span"); s.className="gf-tico"; s.setAttribute("aria-hidden","true"); s.innerHTML=svg(v); t.insertBefore(s,t.firstChild); }); }
   gfGradeAtalhos(on);
  }catch(e){}
@@ -9630,7 +9634,7 @@ function gfIconarAbas(){
 window.gfIconarAbas=gfIconarAbas;
 /* v422: Calculadora em modo "só entrada" para assinantes do pacote (básico/Essencial):
    vê e preenche os tanques do cliente (alimenta as outras abas), mas NÃO vê os cálculos/resultados. */
-function gfCalcEntSo(){try{if(/[?&]calcent=1/.test(location.search))return true;return Auth.ok()&&!st.owner&&!(Auth.dono&&Auth.dono())&&!(st.meuAcesso&&st.meuAcesso.plano==="avancada");}catch(e){return false;}}
+function gfCalcEntSo(){try{if(/[?&](calcent=1|essencial=1|pacote=essencial)/.test(location.search))return true;return Auth.ok()&&!st.owner&&!(Auth.dono&&Auth.dono())&&!(st.meuAcesso&&st.meuAcesso.plano==="avancada");}catch(e){return false;}}
 function gfCalcEnt(){try{
   if(!document.getElementById("gf-calcent-css")){var s=document.createElement("style");s.id="gf-calcent-css";
    s.textContent="body.gf-calc-soent .summary{display:none!important}"
