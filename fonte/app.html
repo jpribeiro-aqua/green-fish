@@ -5905,6 +5905,7 @@ async function entrouSupa0(u){
   try{const {data,error}=await A.sb.rpc("ras_is_dono");A.dono=error?A.owner:data===true}catch(e){A.dono=A.owner}setTimeout(()=>{try{window.gfCalcRender&&gfCalcRender()}catch(e){}},0);
   try{const db=supaDb(A.sb),p=(await db.doc("perfis/"+A.uid).get()).data()||{};const mn=A.nome;if(p.nome)A.nome=p.nome;
     if(p.email!==A.email||(!p.nome&&mn))await db.doc("perfis/"+A.uid).set({...p,nome:p.nome||mn||"",email:A.email,em:p.em||Date.now()})}catch(e){}
+  try{if(!A.dono)await A.sb.rpc("ras_aplicar_direito");}catch(e){}
   beOk({db:supaDb(A.sb),usr:supaUser});
   usoIniciar();
 }
