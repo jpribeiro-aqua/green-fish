@@ -77,7 +77,9 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--b);line-hei
 .pickhint{font-size:12.5px;color:var(--muted);margin:2px 0 0}
 .pickwrap{position:relative;margin-top:10px}
 #pickmap{height:50vh;border-radius:12px;border:1px solid var(--line);overflow:hidden}
-.pickpin{position:absolute;left:50%;top:50%;transform:translate(-50%,-100%);font-size:32px;line-height:1;pointer-events:none;z-index:500;filter:drop-shadow(0 3px 3px rgba(0,0,0,.4))}
+.pickpin{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:34px;height:34px;pointer-events:none;z-index:1200}
+.pickpin::before{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:18px;height:18px;border:3px solid #ff3b30;border-radius:50%;box-shadow:0 0 0 2px rgba(255,255,255,.95),0 1px 4px rgba(0,0,0,.4)}
+.pickpin::after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:5px;height:5px;background:#ff3b30;border-radius:50%;box-shadow:0 0 0 1px rgba(255,255,255,.95)}
 /* modal */
 .ov{position:fixed;inset:0;background:rgba(6,30,27,.55);display:none;align-items:flex-end;justify-content:center;z-index:50}
 .ov.on{display:flex}
@@ -163,8 +165,8 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
 <div class="ov" id="pickov">
   <div class="sheet">
     <h2 id="picktitle">Marcar no mapa</h2>
-    <p class="pickhint">Arraste o mapa até o alfinete 📍 ficar em cima do local. Dê zoom pra marcar com precisão.</p>
-    <div class="pickwrap"><div id="pickmap"></div><div class="pickpin">📍</div></div>
+    <p class="pickhint">Arraste o mapa até a mira 🎯 ficar em cima do local. Dê zoom pra marcar com precisão.</p>
+    <div class="pickwrap"><div id="pickmap"></div><div class="pickpin"></div></div>
     <button class="locbtn" id="pickgps">🧭 Centralizar onde estou agora</button>
     <div class="actions">
       <button class="bcancel" id="pickcancel">Cancelar</button>
