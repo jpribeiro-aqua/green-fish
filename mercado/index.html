@@ -168,8 +168,8 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
 <div class="ov" id="pickov">
   <div class="sheet">
     <h2 id="picktitle">Marcar no mapa</h2>
-    <p class="pickhint">Toque no mapa, em cima da sua propriedade, pra soltar o alfinete 📍 (toque de novo pra ajustar). Dê zoom pra marcar com precisão.</p>
-    <div class="pickwrap"><div id="pickmap"></div></div>
+    <p class="pickhint">Arraste o mapa pra deixar sua propriedade bem no centro (na mira). Você também pode tocar no ponto exato. Dê zoom pra marcar com precisão.</p>
+    <div class="pickwrap"><div id="pickmap"></div><div class="pickpin" aria-hidden="true"></div></div>
     <button class="locbtn" id="pickgps">🧭 Centralizar onde estou agora</button>
     <div class="actions">
       <button class="bcancel" id="pickcancel">Cancelar</button>
@@ -229,10 +229,11 @@ function definirMinhaLoc(loc){
   marcarLocAtiva(); render(); desenharMapa();
 }
 
-function colocarPin(latlng){
+function colocarPin(latlng,aviso){
   pickChosen={lat:r2(latlng.lat), lng:r2(latlng.lng)};
   if(pickMarker){ pickMarker.setLatLng(latlng); }
   else { pickMarker=L.marker(latlng,{icon:L.divIcon({className:'',html:'<div class="pin-pick"></div>',iconSize:[26,26],iconAnchor:[13,26]})}).addTo(pickMap); }
+  if(aviso) toast('Local marcado 📍');
 }
 function abrirPicker(inicial,titulo,cb){
   pickCb=cb; pickChosen=null;
@@ -244,7 +245,7 @@ function abrirPicker(inicial,titulo,cb){
     if(!pickMap){
       pickMap=L.map('pickmap',{attributionControl:false}).setView([c.lat,c.lng],z);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18}).addTo(pickMap);
-      pickMap.on('click',e=>colocarPin(e.latlng));
+      pickMap.on('click',e=>colocarPin(e.latlng,true));
     }else{ pickMap.setView([c.lat,c.lng],z); }
     if(pickMarker){ pickMarker.remove(); pickMarker=null; }
     if(base){ colocarPin(L.latLng(base.lat,base.lng)); }      // já começa com o pino no local atual
@@ -267,8 +268,9 @@ el('pickgps').onclick=()=>{
 };
 el('picksave').onclick=()=>{
   if(!pickMap) return;
-  const loc = pickChosen || (pickMarker?{lat:r2(pickMarker.getLatLng().lat),lng:r2(pickMarker.getLatLng().lng)}:null);
-  if(!loc){ toast('Toque no mapa pra marcar o local primeiro.'); return; }
+  // usa o ponto tocado; se não tocou, usa o centro do mapa (o que estiver na mira)
+  const c=pickMap.getCenter();
+  const loc = pickChosen || {lat:r2(c.lat), lng:r2(c.lng)};
   el('pickov').classList.remove('on');
   if(typeof pickCb==='function') pickCb(loc);
 };
