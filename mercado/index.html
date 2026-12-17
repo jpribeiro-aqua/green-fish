@@ -75,6 +75,10 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--b);line-hei
 .metahit{margin-top:10px;font-size:12.5px;font-weight:700;color:#0e5a40;background:#e4f8ef;border-radius:9px;padding:8px 11px;text-align:center}
 .btn-fechar{background:#0e3b36;color:#fff;margin-top:8px}
 .pickhint{font-size:12.5px;color:var(--muted);margin:2px 0 0}
+/* picker em tela cheia (mapa grande pra marcar o local) */
+.picksheet{height:100dvh;max-height:100dvh;border-radius:0;display:flex;flex-direction:column;padding-top:calc(18px + env(safe-area-inset-top,0px));padding-bottom:calc(26px + env(safe-area-inset-bottom,0px))}
+.picksheet .pickwrap{flex:1;min-height:0;margin-top:10px}
+.picksheet #pickmap{height:100%}
 .pickwrap{position:relative;margin-top:10px}
 #pickmap{height:50vh;border-radius:12px;border:1px solid var(--line);overflow:hidden}
 .pickpin{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:46px;height:46px;pointer-events:none;z-index:9999}
@@ -166,7 +170,7 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
 
 <!-- Seletor de local no mapa -->
 <div class="ov" id="pickov">
-  <div class="sheet">
+  <div class="sheet picksheet">
     <h2 id="picktitle">Marcar no mapa</h2>
     <p class="pickhint">Arraste o mapa pra deixar sua propriedade bem no centro (na mira). Você também pode tocar no ponto exato. Dê zoom pra marcar com precisão.</p>
     <div class="pickwrap"><div id="pickmap"></div><div class="pickpin" aria-hidden="true"></div></div>
@@ -235,10 +239,14 @@ function colocarPin(latlng,aviso){
   else { pickMarker=L.marker(latlng,{icon:L.divIcon({className:'',html:'<div class="pin-pick"></div>',iconSize:[26,26],iconAnchor:[13,26]})}).addTo(pickMap); }
   if(aviso) toast('Local marcado 📍');
 }
+function fsParent(on){ try{ if(window.parent && window.parent!==window) window.parent.postMessage(on?'mercado-fs-on':'mercado-fs-off','*'); }catch(e){} }
+function fecharPicker(){ el('pickov').classList.remove('on'); fsParent(false); }
+window.addEventListener('resize',()=>{ try{ if(pickMap && el('pickov').classList.contains('on')) pickMap.invalidateSize(); }catch(e){} });
 function abrirPicker(inicial,titulo,cb){
   pickCb=cb; pickChosen=null;
   el('picktitle').textContent=titulo||'Marcar no mapa';
   el('pickov').classList.add('on');
+  fsParent(true);                         // pede ao app pra abrir em tela cheia
   const base=inicial||myLoc, c=base||{lat:-5.2,lng:-39.3}, z=base?13:5;
   setTimeout(()=>{
     if(!window.L){ toast('Mapa indisponível agora.'); return; }
@@ -251,10 +259,11 @@ function abrirPicker(inicial,titulo,cb){
     if(base){ colocarPin(L.latLng(base.lat,base.lng)); }      // já começa com o pino no local atual
     pickMap.invalidateSize();
     setTimeout(()=>{ if(pickMap) pickMap.invalidateSize(); },220);
+    setTimeout(()=>{ if(pickMap) pickMap.invalidateSize(); },500);
   },140);
 }
-el('pickcancel').onclick=()=>el('pickov').classList.remove('on');
-el('pickov').onclick=(e)=>{ if(e.target===el('pickov')) el('pickov').classList.remove('on'); };
+el('pickcancel').onclick=fecharPicker;
+el('pickov').onclick=(e)=>{ if(e.target===el('pickov')) fecharPicker(); };
 el('pickgps').onclick=()=>{
   if(!navigator.geolocation){ toast('Seu navegador não tem localização.'); return; }
   el('pickgps').textContent='…';
@@ -271,7 +280,7 @@ el('picksave').onclick=()=>{
   // usa o ponto tocado; se não tocou, usa o centro do mapa (o que estiver na mira)
   const c=pickMap.getCenter();
   const loc = pickChosen || {lat:r2(c.lat), lng:r2(c.lng)};
-  el('pickov').classList.remove('on');
+  fecharPicker();
   if(typeof pickCb==='function') pickCb(loc);
 };
 function marcarLocAtiva(){

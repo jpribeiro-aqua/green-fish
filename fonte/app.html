@@ -1106,11 +1106,10 @@ body.has-bnav .imp-box{bottom:76px}
   <div class="dash" id="view-topo" role="tabpanel" aria-labelledby="tab-topo" hidden></div>
   <div class="dash" id="view-merc" role="tabpanel" aria-labelledby="tab-merc" hidden></div>
 <style>
-#view-coletivo:not([hidden]){position:fixed;inset:0;z-index:5000;margin:0;padding:0;background:var(--bg);overflow:hidden;border-radius:0}
-#coletivo-voltar{display:none}
-#view-coletivo:not([hidden]) #coletivo-voltar{display:flex;align-items:center;justify-content:center;gap:6px;position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:12px;z-index:5001;height:38px;padding:0 14px;border:none;border-radius:999px;background:rgba(14,59,54,.92);color:#fff;font:700 14px system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+#view-coletivo.fs{position:fixed;inset:0;z-index:5000;margin:0;padding:0;background:var(--bg);overflow:hidden;border-radius:0}
+#view-coletivo.fs #coletivo-frame{height:100%;min-height:100%;border:0;border-radius:0}
 </style>
-  <div class="dash" id="view-coletivo" role="tabpanel" aria-labelledby="tab-coletivo" hidden><button type="button" id="coletivo-voltar" aria-label="Voltar ao app">↩ Voltar</button><iframe id="coletivo-frame" title="Mercado Coletivo: compras em grupo" loading="lazy" allow="geolocation" data-src="mercado/" style="display:block;width:100%;height:100%;min-height:100%;border:0;background:var(--bg)"></iframe></div>
+  <div class="dash" id="view-coletivo" role="tabpanel" aria-labelledby="tab-coletivo" hidden><iframe id="coletivo-frame" title="Mercado Coletivo: compras em grupo" loading="lazy" allow="geolocation" data-src="mercado/" style="display:block;width:100%;min-height:82vh;border:1px solid var(--line);border-radius:12px;background:var(--bg)"></iframe></div>
   <div class="dash" id="view-benef" role="tabpanel" aria-labelledby="tab-benef" hidden></div>
   <div class="dash" id="view-fin" role="tabpanel" aria-labelledby="tab-fin" hidden></div>
   <div class="dash" id="view-gest" role="tabpanel" aria-labelledby="tab-gest" hidden></div>
@@ -3301,7 +3300,6 @@ function drawPlan(){
 const VIEWS=["local","calc","aqua","bio","racao","dash","repro","correcao","topo","gest","dados","merc","benef","fin","coletivo","proj","users"];
 function setView(v){
   if(!VIEWS.includes(v)) v="calc";
-  if(v!=="coletivo") window.__antesColetivo=v;
   document.querySelectorAll(".tab").forEach(t=>{const on=t.dataset.view===v;t.setAttribute("aria-selected",String(on));t.tabIndex=on?0:-1});
   dashEl.hidden=v!=="dash";document.getElementById("view-calc").hidden=v!=="calc";bioEl.hidden=v!=="bio";document.getElementById("view-aqua").hidden=v!=="aqua";{const vc=document.getElementById("view-correcao");if(vc)vc.hidden=v!=="correcao"}if(v==="aqua"){loadAqua();pushAqua();window.drawAquaPlug&&drawAquaPlug()}if(v==="bio"){try{loadAqua()}catch(e){}}
   try{localStorage.setItem(KEY+"-view",v)}catch(e){}
@@ -3338,7 +3336,7 @@ function setView(v){
   requestAnimationFrame(_draw);
 }
 document.querySelectorAll(".tab").forEach(t=>t.addEventListener("click",()=>setView(t.dataset.view)));
-{const _cv=document.getElementById("coletivo-voltar");if(_cv)_cv.addEventListener("click",()=>setView(window.__antesColetivo||"calc"));}
+window.addEventListener("message",function(e){try{if(e.origin!==location.origin)return;var vc=document.getElementById("view-coletivo");if(!vc)return;if(e.data==="mercado-fs-on")vc.classList.add("fs");else if(e.data==="mercado-fs-off")vc.classList.remove("fs");}catch(_){}});
 document.querySelector(".tabs").addEventListener("keydown",e=>{if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;const ts=[...document.querySelectorAll(".tab")];const i=ts.indexOf(document.activeElement);if(i<0)return;const nx=ts[(i+(e.key==="ArrowRight"?1:ts.length-1))%ts.length];nx.focus();setView(nx.dataset.view)});
 const printBtn=document.getElementById("print");let framed=true;try{framed=window.self!==window.top}catch(e){}
 printBtn.hidden=framed;printBtn.addEventListener("click",()=>print());
