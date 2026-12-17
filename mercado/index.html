@@ -84,7 +84,7 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--b);line-hei
 .pickdot{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:12px;height:12px;border:3px solid #ff3b30;border-radius:50%;background:rgba(255,255,255,.5);pointer-events:none;z-index:9999}
 .pin-pick{width:22px;height:22px;background:#ff3b30;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 6px rgba(0,0,0,.55)}
 /* modal */
-.ov{position:fixed;inset:0;background:rgba(6,30,27,.55);display:none;align-items:flex-end;justify-content:center;z-index:50}
+.ov{position:fixed;inset:0;background:rgba(6,30,27,.55);display:none;align-items:flex-end;justify-content:center;z-index:2000}
 .ov.on{display:flex}
 .sheet{background:#fff;width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:20px 18px 26px;max-height:90vh;overflow:auto}
 .sheet h2{font-family:var(--h);font-size:19px;margin:0 0 14px}
@@ -102,12 +102,12 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
 .toast.on{opacity:1}
 /* planilha de pedido (comanda) */
 .pedbtn{display:block;width:100%;margin:12px 0 0;border:none;border-radius:14px;padding:15px;font-family:var(--h);font-size:16px;font-weight:800;color:#fff;background:linear-gradient(135deg,#1f6b5c,#06b6d4);cursor:pointer;box-shadow:0 6px 16px rgba(10,80,70,.25)}
-.pedsheet{height:100dvh;max-height:100dvh;border-radius:0;display:flex;flex-direction:column;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(14px + env(safe-area-inset-bottom,0px))}
+.pedsheet{height:100dvh;max-height:100dvh;background:#fff;border-radius:0;display:flex;flex-direction:column;overflow:hidden;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(14px + env(safe-area-inset-bottom,0px))}
 .pedsheet h2{margin:0 0 2px}
 .pedsub{font-size:12.5px;color:var(--muted);margin:0 0 10px}
 .pedcats{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;flex:none}
 .pedcats::-webkit-scrollbar{display:none}
-.pedlist{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch}
+.pedlist{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;background:#fff}
 .pedrow{display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid var(--line)}
 .pedrow .nm{flex:1;font-size:14px;font-weight:600;line-height:1.25}
 .pedrow .un{font-size:11px;color:var(--muted);font-weight:500;display:block;margin-top:2px}
