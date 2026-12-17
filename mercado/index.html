@@ -74,6 +74,10 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--b);line-hei
 .card.bateu{border-color:#0bbf78;box-shadow:0 0 0 2px #d6f3e6}
 .metahit{margin-top:10px;font-size:12.5px;font-weight:700;color:#0e5a40;background:#e4f8ef;border-radius:9px;padding:8px 11px;text-align:center}
 .btn-fechar{background:#0e3b36;color:#fff;margin-top:8px}
+.pickhint{font-size:12.5px;color:var(--muted);margin:2px 0 0}
+.pickwrap{position:relative;margin-top:10px}
+#pickmap{height:50vh;border-radius:12px;border:1px solid var(--line);overflow:hidden}
+.pickpin{position:absolute;left:50%;top:50%;transform:translate(-50%,-100%);font-size:32px;line-height:1;pointer-events:none;z-index:500;filter:drop-shadow(0 3px 3px rgba(0,0,0,.4))}
 /* modal */
 .ov{position:fixed;inset:0;background:rgba(6,30,27,.55);display:none;align-items:flex-end;justify-content:center;z-index:50}
 .ov.on{display:flex}
@@ -110,8 +114,8 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
 <div class="wrap">
   <div class="loc" id="loc">
     <span class="ico">📍</span>
-    <div class="txt" id="loctxt"><b>Ative sua localização</b><br><span class="muted">pra ver quem está na sua rota e ratear o frete</span></div>
-    <button id="locbtn">Ativar</button>
+    <div class="txt" id="loctxt"><b>Marque sua propriedade</b><br><span class="muted">onde fica seu cultivo — pra achar quem está na sua rota e ratear o frete</span></div>
+    <button id="locbtn">Marcar</button>
   </div>
   <div id="map"></div>
   <div id="conteudo"><div class="empty">Carregando…</div></div>
@@ -147,10 +151,24 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
     </div>
     <label>Fecha em (data)</label>
     <input id="f_prazo" type="date">
-    <button class="locbtn" id="f_locbtn">📍 Usar minha localização (marca no mapa)</button>
+    <button class="locbtn" id="f_locbtn">📌 Marcar o local desta compra no mapa</button>
     <div class="actions">
       <button class="bcancel" id="cancelar">Cancelar</button>
       <button class="bsave" id="salvar">Abrir compra</button>
+    </div>
+  </div>
+</div>
+
+<!-- Seletor de local no mapa -->
+<div class="ov" id="pickov">
+  <div class="sheet">
+    <h2 id="picktitle">Marcar no mapa</h2>
+    <p class="pickhint">Arraste o mapa até o alfinete 📍 ficar em cima do local. Dê zoom pra marcar com precisão.</p>
+    <div class="pickwrap"><div id="pickmap"></div><div class="pickpin">📍</div></div>
+    <button class="locbtn" id="pickgps">🧭 Centralizar onde estou agora</button>
+    <div class="actions">
+      <button class="bcancel" id="pickcancel">Cancelar</button>
+      <button class="bsave" id="picksave">Salvar este local</button>
     </div>
   </div>
 </div>
@@ -194,27 +212,55 @@ function montarCategorias(){
   el('cats').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{catAtiva=c.dataset.cat;montarCategorias();render();});
 }
 
-// ---------- localização ----------
-el('locbtn').onclick=pedirLoc;
-function pedirLoc(cb){
-  if(!navigator.geolocation){ toast('Seu navegador não tem localização.'); return; }
-  el('locbtn').textContent='…';
-  navigator.geolocation.getCurrentPosition(p=>{
-    myLoc={lat:r2(p.coords.latitude), lng:r2(p.coords.longitude)};
-    try{ localStorage.setItem('aufish-merc-loc', JSON.stringify(myLoc)); }catch(e){}
-    // atualiza minha localização nos grupos em que já entrei (pra contar na rota)
-    try{ if(sb&&user) sb.from('mercado_participantes').update({lat:myLoc.lat,lng:myLoc.lng}).eq('user_id',user.id).then(()=>carregar()); }catch(e){}
-    marcarLocAtiva(); render(); desenharMapa();
-    if(typeof cb==='function') cb(myLoc);
-  }, err=>{
-    el('locbtn').textContent='Ativar';
-    toast(err.code===1?'Permissão de localização negada.':'Não consegui pegar sua localização.');
-  }, {enableHighAccuracy:false, timeout:10000, maximumAge:600000});
+// ---------- propriedade / seletor de local no mapa ----------
+let pickMap=null, pickCb=null;
+el('locbtn').onclick=()=>abrirPicker(myLoc,'Marque sua propriedade',loc=>definirMinhaLoc(loc));
+
+function definirMinhaLoc(loc){
+  myLoc=loc;
+  try{ localStorage.setItem('aufish-merc-loc', JSON.stringify(myLoc)); }catch(e){}
+  // atualiza minha localização nos grupos em que já entrei (pra contar na rota)
+  try{ if(sb&&user) sb.from('mercado_participantes').update({lat:myLoc.lat,lng:myLoc.lng}).eq('user_id',user.id).then(()=>carregar()); }catch(e){}
+  marcarLocAtiva(); render(); desenharMapa();
 }
+
+function abrirPicker(inicial,titulo,cb){
+  pickCb=cb;
+  el('picktitle').textContent=titulo||'Marcar no mapa';
+  el('pickov').classList.add('on');
+  const c=inicial||myLoc||{lat:-5.2,lng:-39.3}, z=(inicial||myLoc)?13:5;
+  setTimeout(()=>{
+    if(!window.L){ toast('Mapa indisponível agora.'); return; }
+    if(!pickMap){
+      pickMap=L.map('pickmap',{attributionControl:false}).setView([c.lat,c.lng],z);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18}).addTo(pickMap);
+    }else{ pickMap.setView([c.lat,c.lng],z); }
+    pickMap.invalidateSize();
+  },140);
+}
+el('pickcancel').onclick=()=>el('pickov').classList.remove('on');
+el('pickov').onclick=(e)=>{ if(e.target===el('pickov')) el('pickov').classList.remove('on'); };
+el('pickgps').onclick=()=>{
+  if(!navigator.geolocation){ toast('Seu navegador não tem localização.'); return; }
+  el('pickgps').textContent='…';
+  navigator.geolocation.getCurrentPosition(p=>{
+    el('pickgps').textContent='🧭 Centralizar onde estou agora';
+    if(pickMap) pickMap.setView([p.coords.latitude,p.coords.longitude],14);
+  }, err=>{
+    el('pickgps').textContent='🧭 Centralizar onde estou agora';
+    toast(err.code===1?'Permissão de localização negada.':'Não consegui pegar sua localização.');
+  }, {enableHighAccuracy:true, timeout:10000, maximumAge:60000});
+};
+el('picksave').onclick=()=>{
+  if(!pickMap) return;
+  const c=pickMap.getCenter(), loc={lat:r2(c.lat),lng:r2(c.lng)};
+  el('pickov').classList.remove('on');
+  if(typeof pickCb==='function') pickCb(loc);
+};
 function marcarLocAtiva(){
   el('loc').classList.add('on');
-  el('loctxt').innerHTML='<b>Localização ativa</b><br><span class="muted">mostrando compras ordenadas por quem está mais perto</span>';
-  el('locbtn').textContent='Atualizar';
+  el('loctxt').innerHTML='<b>Propriedade marcada</b><br><span class="muted">mostrando compras por quem está mais perto de você</span>';
+  el('locbtn').textContent='Mudar';
 }
 
 function desenharMapa(){
@@ -334,7 +380,7 @@ async function fecharCompra(id,btn){
 el('fab').onclick=()=>el('ov').classList.add('on');
 el('cancelar').onclick=()=>el('ov').classList.remove('on');
 el('ov').onclick=(e)=>{ if(e.target===el('ov')) el('ov').classList.remove('on'); };
-el('f_locbtn').onclick=()=>pedirLoc(loc=>{ formLoc=loc; el('f_locbtn').textContent='📍 Localização marcada ✓'; el('f_locbtn').classList.add('set'); });
+el('f_locbtn').onclick=()=>abrirPicker(formLoc||myLoc,'Local desta compra',loc=>{ formLoc=loc; el('f_locbtn').textContent='📌 Local marcado ✓'; el('f_locbtn').classList.add('set'); });
 el('salvar').onclick=async()=>{
   const titulo=el('f_titulo').value.trim();
   if(!titulo){ toast('Dê um título pra compra.'); return; }
