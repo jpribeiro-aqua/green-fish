@@ -519,11 +519,12 @@ if(el('pedbtn')) el('pedbtn').onclick=()=>{ el('pedov').classList.add('on'); ped
 if(el('pedauto')) el('pedauto').onclick=()=>{
   let d=null;
   try{ if(window.parent && window.parent!==window && typeof window.parent.mercadoInsumos==='function') d=window.parent.mercadoInsumos(); }catch(e){}
-  if(!d || !d.racaoKg || !Object.keys(d.racaoKg).length){ toast('Informe seu povoamento no app (Calculadora/Arraçoamento) que eu calculo a ração. 🐟'); return; }
+  if(!d || !d.itens || !Object.keys(d.itens).length){ toast('Informe o povoamento e as dimensões dos viveiros no app que eu calculo. 🐟'); return; }
   let n=0;
-  for(const tipo in d.racaoKg){ const sacos=Math.ceil((d.racaoKg[tipo]||0)/25); if(sacos>0){ pedido[tipo]=sacos; n++; } }
-  pedCat='racao'; pedRender();
-  toast(n? ('Preenchi '+n+' tipo(s) de ração até a despesca 🐟') : 'Nenhuma ração calculada ainda.');
+  for(const it in d.itens){ const q=Math.max(0,Math.round(d.itens[it]||0)); if(q>0){ pedido[it]=q; n++; } }
+  for(const c of PED_CATS){ if(c[2].some(x=>pedido[x]>0)){ pedCat=c[0]; break; } }
+  pedRender();
+  toast(n? ('Preenchi '+n+' item(ns) com o cálculo do app 🐟') : 'Nada calculado ainda.');
 };
 el('pedlimpar').onclick=()=>{ for(const k in pedido) delete pedido[k]; el('pedov').classList.remove('on'); };
 el('pedov').onclick=(e)=>{ if(e.target===el('pedov')) el('pedov').classList.remove('on'); };
