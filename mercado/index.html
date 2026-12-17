@@ -77,7 +77,11 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--b);line-hei
 .pickhint{font-size:12.5px;color:var(--muted);margin:2px 0 0}
 .pickwrap{position:relative;margin-top:10px}
 #pickmap{height:50vh;border-radius:12px;border:1px solid var(--line);overflow:hidden}
-.pin-pick{width:22px;height:22px;background:#ff3b30;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.pickpin{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:46px;height:46px;pointer-events:none;z-index:9999}
+.pickpin::before,.pickpin::after{content:"";position:absolute;background:#ff3b30;box-shadow:0 0 0 1px #fff,0 0 3px rgba(0,0,0,.5)}
+.pickpin::before{left:50%;top:0;width:3px;height:100%;margin-left:-1.5px}
+.pickpin::after{top:50%;left:0;height:3px;width:100%;margin-top:-1.5px}
+.pickdot{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:12px;height:12px;border:3px solid #ff3b30;border-radius:50%;background:rgba(255,255,255,.5);pointer-events:none;z-index:9999}
 /* modal */
 .ov{position:fixed;inset:0;background:rgba(6,30,27,.55);display:none;align-items:flex-end;justify-content:center;z-index:50}
 .ov.on{display:flex}
@@ -164,7 +168,7 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
   <div class="sheet">
     <h2 id="picktitle">Marcar no mapa</h2>
     <p class="pickhint">Arraste o mapa até a mira 🎯 ficar em cima do local. Dê zoom pra marcar com precisão.</p>
-    <div class="pickwrap"><div id="pickmap"></div></div>
+    <div class="pickwrap"><div id="pickmap"></div><div class="pickpin" aria-hidden="true"></div><div class="pickdot" aria-hidden="true"></div></div>
     <button class="locbtn" id="pickgps">🧭 Centralizar onde estou agora</button>
     <div class="actions">
       <button class="bcancel" id="pickcancel">Cancelar</button>
@@ -213,7 +217,7 @@ function montarCategorias(){
 }
 
 // ---------- propriedade / seletor de local no mapa ----------
-let pickMap=null, pickMarker=null, pickCb=null;
+let pickMap=null, pickCb=null;
 el('locbtn').onclick=()=>abrirPicker(myLoc,'Marque sua propriedade',loc=>definirMinhaLoc(loc));
 
 function definirMinhaLoc(loc){
@@ -234,11 +238,9 @@ function abrirPicker(inicial,titulo,cb){
     if(!pickMap){
       pickMap=L.map('pickmap',{attributionControl:false}).setView([c.lat,c.lng],z);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18}).addTo(pickMap);
-      pickMarker=L.marker(pickMap.getCenter(),{icon:L.divIcon({className:'',html:'<div class="pin-pick"></div>',iconSize:[22,22],iconAnchor:[11,22]}),interactive:false,zIndexOffset:1000}).addTo(pickMap);
-      pickMap.on('move',()=>{ if(pickMarker) pickMarker.setLatLng(pickMap.getCenter()); });
-    }else{ pickMap.setView([c.lat,c.lng],z); if(pickMarker) pickMarker.setLatLng(pickMap.getCenter()); }
+    }else{ pickMap.setView([c.lat,c.lng],z); }
     pickMap.invalidateSize();
-    setTimeout(()=>{ if(pickMap){ pickMap.invalidateSize(); if(pickMarker) pickMarker.setLatLng(pickMap.getCenter()); } },220);
+    setTimeout(()=>{ if(pickMap) pickMap.invalidateSize(); },220);
   },140);
 }
 el('pickcancel').onclick=()=>el('pickov').classList.remove('on');
