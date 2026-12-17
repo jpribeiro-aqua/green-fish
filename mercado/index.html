@@ -168,8 +168,8 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
 <div class="ov" id="pickov">
   <div class="sheet">
     <h2 id="picktitle">Marcar no mapa</h2>
-    <p class="pickhint">Arraste o mapa até o alfinete vermelho 📍 ficar em cima do local. Dê zoom pra marcar com precisão.</p>
-    <div class="pickwrap"><div id="pickmap"></div><div class="pickpin" aria-hidden="true"></div><div class="pickdot" aria-hidden="true"></div></div>
+    <p class="pickhint">Toque no mapa, em cima da sua propriedade, pra soltar o alfinete 📍 (toque de novo pra ajustar). Dê zoom pra marcar com precisão.</p>
+    <div class="pickwrap"><div id="pickmap"></div></div>
     <button class="locbtn" id="pickgps">🧭 Centralizar onde estou agora</button>
     <div class="actions">
       <button class="bcancel" id="pickcancel">Cancelar</button>
@@ -218,7 +218,7 @@ function montarCategorias(){
 }
 
 // ---------- propriedade / seletor de local no mapa ----------
-let pickMap=null, pickMarker=null, pickCb=null;
+let pickMap=null, pickMarker=null, pickChosen=null, pickCb=null;
 el('locbtn').onclick=()=>abrirPicker(myLoc,'Marque sua propriedade',loc=>definirMinhaLoc(loc));
 
 function definirMinhaLoc(loc){
@@ -229,21 +229,27 @@ function definirMinhaLoc(loc){
   marcarLocAtiva(); render(); desenharMapa();
 }
 
+function colocarPin(latlng){
+  pickChosen={lat:r2(latlng.lat), lng:r2(latlng.lng)};
+  if(pickMarker){ pickMarker.setLatLng(latlng); }
+  else { pickMarker=L.marker(latlng,{icon:L.divIcon({className:'',html:'<div class="pin-pick"></div>',iconSize:[26,26],iconAnchor:[13,26]})}).addTo(pickMap); }
+}
 function abrirPicker(inicial,titulo,cb){
-  pickCb=cb;
+  pickCb=cb; pickChosen=null;
   el('picktitle').textContent=titulo||'Marcar no mapa';
   el('pickov').classList.add('on');
-  const c=inicial||myLoc||{lat:-5.2,lng:-39.3}, z=(inicial||myLoc)?13:5;
+  const base=inicial||myLoc, c=base||{lat:-5.2,lng:-39.3}, z=base?13:5;
   setTimeout(()=>{
     if(!window.L){ toast('Mapa indisponível agora.'); return; }
     if(!pickMap){
       pickMap=L.map('pickmap',{attributionControl:false}).setView([c.lat,c.lng],z);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18}).addTo(pickMap);
-      pickMarker=L.marker(pickMap.getCenter(),{icon:L.divIcon({className:'pickpin-ic',html:'<div class="pin-pick"></div>',iconSize:[28,28],iconAnchor:[14,28]}),interactive:false,keyboard:false,zIndexOffset:9999}).addTo(pickMap);
-      pickMap.on('move',()=>{ if(pickMarker) pickMarker.setLatLng(pickMap.getCenter()); });
-    }else{ pickMap.setView([c.lat,c.lng],z); if(pickMarker) pickMarker.setLatLng(pickMap.getCenter()); }
+      pickMap.on('click',e=>colocarPin(e.latlng));
+    }else{ pickMap.setView([c.lat,c.lng],z); }
+    if(pickMarker){ pickMarker.remove(); pickMarker=null; }
+    if(base){ colocarPin(L.latLng(base.lat,base.lng)); }      // já começa com o pino no local atual
     pickMap.invalidateSize();
-    setTimeout(()=>{ if(pickMap){ pickMap.invalidateSize(); if(pickMarker) pickMarker.setLatLng(pickMap.getCenter()); } },220);
+    setTimeout(()=>{ if(pickMap) pickMap.invalidateSize(); },220);
   },140);
 }
 el('pickcancel').onclick=()=>el('pickov').classList.remove('on');
@@ -261,7 +267,8 @@ el('pickgps').onclick=()=>{
 };
 el('picksave').onclick=()=>{
   if(!pickMap) return;
-  const c=pickMap.getCenter(), loc={lat:r2(c.lat),lng:r2(c.lng)};
+  const loc = pickChosen || (pickMarker?{lat:r2(pickMarker.getLatLng().lat),lng:r2(pickMarker.getLatLng().lng)}:null);
+  if(!loc){ toast('Toque no mapa pra marcar o local primeiro.'); return; }
   el('pickov').classList.remove('on');
   if(typeof pickCb==='function') pickCb(loc);
 };
