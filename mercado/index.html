@@ -75,10 +75,6 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--b);line-hei
 .metahit{margin-top:10px;font-size:12.5px;font-weight:700;color:#0e5a40;background:#e4f8ef;border-radius:9px;padding:8px 11px;text-align:center}
 .btn-fechar{background:#0e3b36;color:#fff;margin-top:8px}
 .pickhint{font-size:12.5px;color:var(--muted);margin:2px 0 0}
-/* picker em tela cheia (mapa grande pra marcar o local) */
-.picksheet{height:100dvh;max-height:100dvh;border-radius:0;display:flex;flex-direction:column;padding-top:calc(18px + env(safe-area-inset-top,0px));padding-bottom:calc(26px + env(safe-area-inset-bottom,0px))}
-.picksheet .pickwrap{flex:1;min-height:0;margin-top:10px}
-.picksheet #pickmap{height:100%}
 .pickwrap{position:relative;margin-top:10px}
 #pickmap{height:50vh;border-radius:12px;border:1px solid var(--line);overflow:hidden}
 .pickpin{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:46px;height:46px;pointer-events:none;z-index:9999}
@@ -104,6 +100,30 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
 .bsave{background:var(--brand);color:#fff}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#0e3b36;color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;font-weight:600;z-index:80;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%}
 .toast.on{opacity:1}
+/* planilha de pedido (comanda) */
+.pedbtn{display:block;width:100%;margin:12px 0 0;border:none;border-radius:14px;padding:15px;font-family:var(--h);font-size:16px;font-weight:800;color:#fff;background:linear-gradient(135deg,#1f6b5c,#06b6d4);cursor:pointer;box-shadow:0 6px 16px rgba(10,80,70,.25)}
+.pedsheet{height:100dvh;max-height:100dvh;border-radius:0;display:flex;flex-direction:column;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(14px + env(safe-area-inset-bottom,0px))}
+.pedsheet h2{margin:0 0 2px}
+.pedsub{font-size:12.5px;color:var(--muted);margin:0 0 10px}
+.pedcats{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;flex:none}
+.pedcats::-webkit-scrollbar{display:none}
+.pedlist{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch}
+.pedrow{display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid var(--line)}
+.pedrow .nm{flex:1;font-size:14px;font-weight:600;line-height:1.25}
+.pedrow .un{font-size:11px;color:var(--muted);font-weight:500;display:block;margin-top:2px}
+.qbox{display:flex;align-items:center;gap:0;flex:none}
+.qbtn{width:34px;height:36px;border:1.5px solid var(--line);background:#fff;color:var(--brand);font-size:20px;font-weight:800;cursor:pointer;line-height:1}
+.qbtn:first-child{border-radius:9px 0 0 9px}
+.qbtn:last-child{border-radius:0 9px 9px 0}
+.qin{width:52px;height:36px;text-align:center;border:1.5px solid var(--line);border-left:0;border-right:0;font-size:15px;font-family:var(--b);padding:0}
+.qin:focus{outline:none}
+.pedrow.sel{background:#f2faf7}
+.pedfoot{flex:none;padding-top:12px;border-top:1px solid var(--line);margin-top:4px}
+.pedresumo{font-size:13px;color:var(--fg);margin-bottom:10px;font-weight:600}
+.pedresumo b{color:var(--brand)}
+.pedenviar{display:block;width:100%;border:none;border-radius:12px;padding:14px;font-family:var(--h);font-size:15.5px;font-weight:800;color:#fff;background:#25D366;cursor:pointer}
+.pedenviar[disabled]{background:#9fb9ad;cursor:default}
+.pedlimpar{display:block;width:100%;margin-top:8px;border:none;border-radius:12px;padding:11px;font-family:var(--h);font-size:13.5px;font-weight:700;color:#56756f;background:#eef3f2;cursor:pointer}
 </style>
 </head>
 <body>
@@ -126,6 +146,7 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
     <div class="txt" id="loctxt"><b>Marque sua propriedade</b><br><span class="muted">onde fica seu cultivo — pra achar quem está na sua rota e ratear o frete</span></div>
     <button id="locbtn">Marcar</button>
   </div>
+  <button class="pedbtn" id="pedbtn">📋 Montar meu pedido</button>
   <div id="map"></div>
   <div id="conteudo"><div class="empty">Carregando…</div></div>
 </div>
@@ -178,6 +199,21 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
     <div class="actions">
       <button class="bcancel" id="pickcancel">Cancelar</button>
       <button class="bsave" id="picksave">Salvar este local</button>
+    </div>
+  </div>
+</div>
+
+<!-- Planilha de pedido (comanda) -->
+<div class="ov" id="pedov">
+  <div class="sheet pedsheet">
+    <h2>Meu pedido</h2>
+    <p class="pedsub">Escolha a categoria e coloque a quantidade de cada item que você quer. Deixe em branco o que não precisa.</p>
+    <div class="pedcats" id="pedcats"></div>
+    <div class="pedlist" id="pedlist"></div>
+    <div class="pedfoot">
+      <div class="pedresumo" id="pedresumo">Nenhum item ainda.</div>
+      <button class="pedenviar" id="pedenviar" disabled>Enviar pedido pelo WhatsApp</button>
+      <button class="pedlimpar" id="pedlimpar">Limpar / Fechar</button>
     </div>
   </div>
 </div>
@@ -239,7 +275,7 @@ function colocarPin(latlng,aviso){
   else { pickMarker=L.marker(latlng,{icon:L.divIcon({className:'',html:'<div class="pin-pick"></div>',iconSize:[26,26],iconAnchor:[13,26]})}).addTo(pickMap); }
   if(aviso) toast('Local marcado 📍');
 }
-function fsParent(on){ try{ if(window.parent && window.parent!==window) window.parent.postMessage(on?'mercado-fs-on':'mercado-fs-off','*'); }catch(e){} }
+function fsParent(on){ /* tela cheia desativada: Mercado abre como aba normal */ }
 function fecharPicker(){ el('pickov').classList.remove('on'); fsParent(false); }
 window.addEventListener('resize',()=>{ try{ if(pickMap && el('pickov').classList.contains('on')) pickMap.invalidateSize(); }catch(e){} });
 function abrirPicker(inicial,titulo,cb){
@@ -434,6 +470,63 @@ el('salvar').onclick=async()=>{
 
 function num(v){ v=parseFloat(String(v).replace(',','.')); return isNaN(v)?null:v; }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+// ---------- planilha de pedido (comanda) ----------
+const WHATS_DONO='5598984981664'; // WhatsApp do AuFish (ajuste se precisar)
+const PED_CATS=[
+  ['racao','Ração',['Ração alevino 45% (saco 25kg)','Ração 40% inicial (saco 25kg)','Ração 36% crescimento (saco 25kg)','Ração 32% engorda (saco 25kg)','Ração 28% terminação (saco 25kg)']],
+  ['corretivo','Corretivos',['Calcário calcítico (tonelada)','Calcário dolomítico (tonelada)','Cal virgem (saco 20kg)','Cal hidratada (saco 20kg)','Gesso agrícola (tonelada)']],
+  ['fertilizante','Fertilizantes',['Ureia (saco 50kg)','Superfosfato simples (saco 50kg)','MAP (saco 50kg)','Farelo de arroz (saco 40kg)','Adubo orgânico (tonelada)']],
+  ['sal','Sal e minerais',['Sal grosso (saco 25kg)','Cloreto de potássio (saco 25kg)','Cloreto de cálcio (saco 25kg)','Bicarbonato de sódio (saco 25kg)']],
+  ['prob','Probióticos e saúde',['Probiótico Bacillus (balde)','Suplemento vitamínico (kg)','Melaço (bombona 20L)']],
+  ['equip','Equipamentos',['Aerador (unidade)','Bomba d\u2019água (unidade)','Oxímetro (unidade)','Rede de despesca (unidade)','Balança (unidade)']],
+  ['alevino','Alevinos',['Alevino tilápia revertido (milheiro)','Juvenil tilápia (milheiro)','Pós-larva camarão (milheiro)']]
+];
+let pedCat=PED_CATS[0][0];
+const pedido={}; // item -> quantidade
+function pedTotal(){ let n=0; for(const k in pedido){ if(pedido[k]>0) n++; } return n; }
+function pedAtualiza(){
+  const n=pedTotal();
+  el('pedresumo').innerHTML = n? ('🧺 <b>'+n+'</b> '+(n===1?'item':'itens')+' no pedido') : 'Nenhum item ainda.';
+  el('pedenviar').disabled = n===0;
+}
+function pedRender(){
+  el('pedcats').innerHTML=PED_CATS.map(([id,lb])=>`<button class="chip ${id===pedCat?'on':'off'}" data-pc="${id}">${esc(lb)}</button>`).join('');
+  el('pedcats').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{pedCat=c.dataset.pc;pedRender();});
+  const cat=PED_CATS.find(x=>x[0]===pedCat), itens=cat?cat[2]:[];
+  el('pedlist').innerHTML=itens.map(it=>{
+    const q=pedido[it]||0, m=it.match(/^(.*?)\s*\(([^)]+)\)\s*$/), nome=m?m[1]:it, un=m?m[2]:'';
+    return `<div class="pedrow ${q>0?'sel':''}" data-it="${esc(it)}">
+      <div class="nm">${esc(nome)}${un?`<span class="un">${esc(un)}</span>`:''}</div>
+      <div class="qbox">
+        <button class="qbtn" data-d="-1" aria-label="menos">−</button>
+        <input class="qin" type="number" inputmode="numeric" min="0" value="${q>0?q:''}" placeholder="0">
+        <button class="qbtn" data-d="1" aria-label="mais">＋</button>
+      </div>
+    </div>`;
+  }).join('');
+  el('pedlist').querySelectorAll('.pedrow').forEach(row=>{
+    const it=row.dataset.it, inp=row.querySelector('.qin');
+    row.querySelector('[data-d="1"]').onclick=()=>{ pedido[it]=(pedido[it]||0)+1; inp.value=pedido[it]; row.classList.add('sel'); pedAtualiza(); };
+    row.querySelector('[data-d="-1"]').onclick=()=>{ pedido[it]=Math.max(0,(pedido[it]||0)-1); inp.value=pedido[it]||''; row.classList.toggle('sel',pedido[it]>0); pedAtualiza(); };
+    inp.oninput=()=>{ const v=Math.max(0,parseInt(inp.value)||0); pedido[it]=v; row.classList.toggle('sel',v>0); pedAtualiza(); };
+  });
+  pedAtualiza();
+}
+if(el('pedbtn')) el('pedbtn').onclick=()=>{ el('pedov').classList.add('on'); pedRender(); };
+el('pedlimpar').onclick=()=>{ for(const k in pedido) delete pedido[k]; el('pedov').classList.remove('on'); };
+el('pedov').onclick=(e)=>{ if(e.target===el('pedov')) el('pedov').classList.remove('on'); };
+el('pedenviar').onclick=()=>{
+  const linhas=[];
+  PED_CATS.forEach(([id,lb,itens])=>{
+    const doCat=itens.filter(it=>pedido[it]>0);
+    if(doCat.length){ linhas.push('*'+lb+'*'); doCat.forEach(it=>linhas.push('• '+it+': '+pedido[it])); linhas.push(''); }
+  });
+  if(!linhas.length){ toast('Coloque a quantidade de pelo menos um item.'); return; }
+  let msg='Olá! Quero fazer um pedido pelo AuFish 🐟:\n\n'+linhas.join('\n').trim();
+  if(myLoc) msg+='\n\n📍 Minha região: https://maps.google.com/?q='+myLoc.lat+','+myLoc.lng;
+  window.open('https://wa.me/'+WHATS_DONO+'?text='+encodeURIComponent(msg),'_blank');
+};
 
 boot();
 </script>
