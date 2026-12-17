@@ -3459,6 +3459,24 @@ function nextChange(m,now){
   for(let e=Math.floor(e0)+1;e<cyc;e+=1){const v=m.val(e);if(v.fr.i!==v0.fr.i)return {e,ms:m.start+e*DAY,v0,v,troca:v.fr.pb!==v0.fr.pb||v.fr.gr!==v0.fr.gr}}
   return {v0,none:true};
 }
+// Mercado: ração que falta comprar até a despesca, por tipo (PB), pra preencher a planilha de pedido
+window.mercadoInsumos=function(){
+  try{
+    var fm=(typeof feedModels==="function"&&feedModels())||[]; if(!fm||!fm.length) return null;
+    var now=Date.now(), by={};
+    fm.forEach(function(m){ if(m&&m.ok&&m.harvest>now){ try{ feedBetween(m,now,m.harvest,by,"fim"); }catch(e){} } });
+    var racao={}, teve=false;
+    Object.keys(by).forEach(function(k){ var b=by[k],pb=+b.pb||0,tipo;
+      if(pb>=44)tipo="Ra\u00e7\u00e3o alevino 45% (saco 25kg)";
+      else if(pb>=38)tipo="Ra\u00e7\u00e3o 40% inicial (saco 25kg)";
+      else if(pb>=34)tipo="Ra\u00e7\u00e3o 36% crescimento (saco 25kg)";
+      else if(pb>=30)tipo="Ra\u00e7\u00e3o 32% engorda (saco 25kg)";
+      else tipo="Ra\u00e7\u00e3o 28% termina\u00e7\u00e3o (saco 25kg)";
+      racao[tipo]=(racao[tipo]||0)+(b.fim||0); teve=true;
+    });
+    return teve?{racaoKg:racao}:null;
+  }catch(e){ return null; }
+};
 
 function drawFeedDash(){
   if(feedEl.hidden) return;
