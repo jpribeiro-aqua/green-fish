@@ -27,7 +27,7 @@
 (()=>{const vistos=new Set();let box=null;function mostra(msg){msg=String(msg||"erro desconhecido").slice(0,600);if(vistos.has(msg)||vistos.size>8)return;vistos.add(msg);
   if(!box){box=document.createElement("div");box.id="gf-err";box.setAttribute("role","alert");document.body.appendChild(box)}
   const it=document.createElement("div");it.className="gf-err-it";it.innerHTML='<b>⚠️ Erro no app</b><code></code><span><button type="button" data-c>📋 Copiar</button><button type="button" data-x aria-label="Fechar">✕</button></span>';
-  it.querySelector("code").textContent=msg;const ver="ras-v441";
+  it.querySelector("code").textContent=msg;const ver="ras-v442";
   it.querySelector("[data-c]").onclick=e=>{const t="AuFish "+ver+" · aba "+(location.hash||"")+" · "+navigator.userAgent.slice(0,80)+"\n"+msg;const b=e.target,ok=()=>{b.textContent="✓ Copiado"},alt=()=>{try{const a=document.createElement("textarea");a.value=t;a.style.cssText="position:fixed;left:-9999px";document.body.appendChild(a);a.select();const r=document.execCommand("copy");a.remove();if(r)ok();else b.textContent="Selecione e copie o texto"}catch(_){b.textContent="Selecione e copie o texto"}};
   try{const p=navigator.clipboard&&navigator.clipboard.writeText(t);if(p&&p.then)p.then(ok,alt);else alt()}catch(_){alt()}};
   it.querySelector("[data-x]").onclick=()=>it.remove();box.appendChild(it)}
@@ -1113,7 +1113,12 @@ body.has-bnav .imp-box{bottom:76px}
   <div class="dash" id="view-repro" role="tabpanel" aria-labelledby="tab-repro" hidden></div>
   <div class="dash" id="view-topo" role="tabpanel" aria-labelledby="tab-topo" hidden></div>
   <div class="dash" id="view-merc" role="tabpanel" aria-labelledby="tab-merc" hidden></div>
-  <div class="dash" id="view-coletivo" role="tabpanel" aria-labelledby="tab-coletivo" hidden><iframe id="coletivo-frame" title="Mercado Coletivo: compras em grupo" loading="lazy" allow="geolocation" data-src="mercado/" style="display:block;width:100%;min-height:82vh;border:1px solid var(--line);border-radius:12px;background:var(--bg)"></iframe></div>
+<style>
+#view-coletivo:not([hidden]){position:fixed;inset:0;z-index:5000;margin:0;padding:0;background:var(--bg);overflow:hidden;border-radius:0}
+#coletivo-voltar{display:none}
+#view-coletivo:not([hidden]) #coletivo-voltar{display:flex;align-items:center;justify-content:center;gap:6px;position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:12px;z-index:5001;height:38px;padding:0 14px;border:none;border-radius:999px;background:rgba(14,59,54,.92);color:#fff;font:700 14px system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+</style>
+  <div class="dash" id="view-coletivo" role="tabpanel" aria-labelledby="tab-coletivo" hidden><button type="button" id="coletivo-voltar" aria-label="Voltar ao app">↩ Voltar</button><iframe id="coletivo-frame" title="Mercado Coletivo: compras em grupo" loading="lazy" allow="geolocation" data-src="mercado/" style="display:block;width:100%;height:100%;min-height:100%;border:0;background:var(--bg)"></iframe></div>
   <div class="dash" id="view-benef" role="tabpanel" aria-labelledby="tab-benef" hidden></div>
   <div class="dash" id="view-fin" role="tabpanel" aria-labelledby="tab-fin" hidden></div>
   <div class="dash" id="view-gest" role="tabpanel" aria-labelledby="tab-gest" hidden></div>
@@ -5252,6 +5257,7 @@ function drawPlan(){
 const VIEWS=["local","calc","aqua","bio","racao","dash","repro","correcao","topo","gest","dados","merc","benef","fin","coletivo","proj","users"];
 function setView(v){
   if(!VIEWS.includes(v)) v="calc";
+  if(v!=="coletivo") window.__antesColetivo=v;
   document.querySelectorAll(".tab").forEach(t=>{const on=t.dataset.view===v;t.setAttribute("aria-selected",String(on));t.tabIndex=on?0:-1});
   dashEl.hidden=v!=="dash";document.getElementById("view-calc").hidden=v!=="calc";bioEl.hidden=v!=="bio";document.getElementById("view-aqua").hidden=v!=="aqua";{const vc=document.getElementById("view-correcao");if(vc)vc.hidden=v!=="correcao"}if(v==="aqua"){loadAqua();pushAqua();window.drawAquaPlug&&drawAquaPlug()}if(v==="bio"){try{loadAqua()}catch(e){}}
   try{localStorage.setItem(KEY+"-view",v)}catch(e){}
@@ -5288,6 +5294,7 @@ function setView(v){
   requestAnimationFrame(_draw);
 }
 document.querySelectorAll(".tab").forEach(t=>t.addEventListener("click",()=>setView(t.dataset.view)));
+{const _cv=document.getElementById("coletivo-voltar");if(_cv)_cv.addEventListener("click",()=>setView(window.__antesColetivo||"calc"));}
 document.querySelector(".tabs").addEventListener("keydown",e=>{if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;const ts=[...document.querySelectorAll(".tab")];const i=ts.indexOf(document.activeElement);if(i<0)return;const nx=ts[(i+(e.key==="ArrowRight"?1:ts.length-1))%ts.length];nx.focus();setView(nx.dataset.view)});
 const printBtn=document.getElementById("print");let framed=true;try{framed=window.self!==window.top}catch(e){}
 printBtn.hidden=framed;printBtn.addEventListener("click",()=>print());
@@ -11689,7 +11696,7 @@ if(hospedado){
       if(document.querySelector("input:focus,textarea:focus,select:focus"))avisoVersao(null);else location.reload()});
     window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{
       const up=()=>r.update().catch(()=>{});setInterval(up,15*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){up();confereVersao()}})}).catch(()=>{}));}
-  const APP_VERSAO="ras-v441";
+  const APP_VERSAO="ras-v442";
   function avisoVersao(nova){let b=document.getElementById("ver-aviso");if(!b){b=document.createElement("div");b.id="ver-aviso";b.className="ver-aviso";document.body.appendChild(b)}
     b.innerHTML=`<span>Há uma versão nova do app${nova?" ("+nova+")":""}.</span><button type="button" class="btn solid" id="ver-ok">Atualizar agora</button>`;
     b.querySelector("#ver-ok").addEventListener("click",()=>{b.querySelector("#ver-ok").textContent="Atualizando…";forcaAtualizar()})}
