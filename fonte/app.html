@@ -1086,6 +1086,7 @@ body.has-bnav .imp-box{bottom:76px}
     <button type="button" class="tab" role="tab" id="tab-racao" aria-controls="view-racao" data-view="racao">Arraçoamento</button>
     <button type="button" class="tab" role="tab" id="tab-dash" aria-controls="view-dash" data-view="dash">Painel</button>
     <button type="button" class="tab" role="tab" id="tab-merc" aria-controls="view-merc" data-view="merc">Camada de mercado</button>
+    <button type="button" class="tab" role="tab" id="tab-coletivo" aria-controls="view-coletivo" data-view="coletivo">Mercado Coletivo</button>
     <button type="button" class="tab" role="tab" id="tab-benef" aria-controls="view-benef" data-view="benef">Beneficiamento do pescado</button>
     <button type="button" class="tab" role="tab" id="tab-fin" aria-controls="view-fin" data-view="fin">Financeiro</button>
     <button type="button" class="tab" role="tab" id="tab-proj" aria-controls="view-proj" data-view="proj">Projetos</button>
@@ -1104,6 +1105,7 @@ body.has-bnav .imp-box{bottom:76px}
   <div class="dash" id="view-repro" role="tabpanel" aria-labelledby="tab-repro" hidden></div>
   <div class="dash" id="view-topo" role="tabpanel" aria-labelledby="tab-topo" hidden></div>
   <div class="dash" id="view-merc" role="tabpanel" aria-labelledby="tab-merc" hidden></div>
+  <div class="dash" id="view-coletivo" role="tabpanel" aria-labelledby="tab-coletivo" hidden><iframe id="coletivo-frame" title="Mercado Coletivo: compras em grupo" loading="lazy" allow="geolocation" data-src="/mercado/" style="display:block;width:100%;min-height:82vh;border:1px solid var(--line);border-radius:12px;background:var(--bg)"></iframe></div>
   <div class="dash" id="view-benef" role="tabpanel" aria-labelledby="tab-benef" hidden></div>
   <div class="dash" id="view-fin" role="tabpanel" aria-labelledby="tab-fin" hidden></div>
   <div class="dash" id="view-gest" role="tabpanel" aria-labelledby="tab-gest" hidden></div>
@@ -3291,7 +3293,7 @@ function drawPlan(){
 }
 
 /* ---------- Abas ---------- */
-const VIEWS=["local","calc","aqua","bio","racao","dash","repro","correcao","topo","gest","dados","merc","benef","fin","proj","users"];
+const VIEWS=["local","calc","aqua","bio","racao","dash","repro","correcao","topo","gest","dados","merc","benef","fin","coletivo","proj","users"];
 function setView(v){
   if(!VIEWS.includes(v)) v="calc";
   document.querySelectorAll(".tab").forEach(t=>{const on=t.dataset.view===v;t.setAttribute("aria-selected",String(on));t.tabIndex=on?0:-1});
@@ -3309,6 +3311,8 @@ function setView(v){
   document.getElementById("view-dados").hidden=v!=="dados";
   document.getElementById("view-proj").hidden=v!=="proj";
   document.getElementById("view-users").hidden=v!=="users";
+  {const _vc=document.getElementById("view-coletivo");if(_vc)_vc.hidden=v!=="coletivo";}
+  if(v==="coletivo"){const _cf=document.getElementById("coletivo-frame");if(_cf&&!_cf.getAttribute("src")&&_cf.dataset.src){_cf.setAttribute("src",_cf.dataset.src)}}
   const _sv=(window.__svSeq=(window.__svSeq||0)+1);
   const _draw=()=>{if(_sv!==window.__svSeq)return;try{
     if(v==="bio"){drawBioEditor();drawBio()}
@@ -7804,10 +7808,10 @@ function abasPermitidas(){
   if(Auth.user()&&rd(LPLANO,{})[Auth.user()]==="avancada")return null;
   const u=Auth.user(),m=rd(LABAS,{});return u&&Array.isArray(m[u])?m[u]:rd(LABASP,PADRAO0);
 }
-const sempre=v=>v==="proj"||v==="users";
+const sempre=v=>v==="proj"||v==="users"||v==="coletivo";
 /* conta na nuvem sem aprovação (ou sem login): só a aba Usuários e acesso, com o aviso de aguardando aprovação */
 function bloqueado(){if(st.mode!=="nuvem")return false;if(!Auth.ok())return true;if(prazoBloq()||pagBloq())return true;if(st.owner)return false;return !window.projGate().ok}
-window.abaPermitida=v=>{if(/[?&](essencial=1|pacote=essencial)/.test(location.search))return v==="proj"||v==="users"||v==="calc"||PADRAO0.includes(v);if(bloqueado())return v==="users";const p=abasPermitidas();if(sempre(v)||!p)return true;if(SO_ADMIN.includes(v)&&!(st.mode==="nuvem"&&st.owner&&Auth.ok()))return false;return p.includes(v)};
+window.abaPermitida=v=>{if(/[?&](essencial=1|pacote=essencial)/.test(location.search))return v==="proj"||v==="users"||v==="calc"||v==="coletivo"||PADRAO0.includes(v);if(bloqueado())return v==="users";const p=abasPermitidas();if(sempre(v)||!p)return true;if(SO_ADMIN.includes(v)&&!(st.mode==="nuvem"&&st.owner&&Auth.ok()))return false;return p.includes(v)};
 function aplicarAbas(){
   const ok=window.abaPermitida;
   document.querySelectorAll(".tab[data-view]").forEach(t=>t.hidden=!ok(t.dataset.view));
