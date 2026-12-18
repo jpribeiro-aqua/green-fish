@@ -157,6 +157,26 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
 .pagseg{display:flex;gap:8px;margin:10px 0;flex:none}
 .pagseg button{flex:1;border:1.5px solid var(--line);background:#fff;color:#49635d;border-radius:11px;padding:10px 6px;font-family:var(--h);font-weight:800;font-size:13px;cursor:pointer}
 .pagseg button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.comof{margin:12px 0 0;border:1.5px solid #d6ebe3;background:linear-gradient(135deg,#f2fbf7,#eef7ff);border-radius:14px;padding:14px}
+.comof h3{margin:0 0 4px;font-family:var(--h);font-size:15px;color:#15514a}
+.comof p{margin:0 0 10px;font-size:12.5px;color:#49635d;line-height:1.4}
+.comof .pts{display:flex;flex-direction:column;gap:8px;margin:0 0 10px}
+.comof .pt{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;color:#30514a}
+.comof .pt b{color:#15514a}
+.comof .cta{display:inline-block;border:none;border-radius:10px;padding:10px 14px;font-family:var(--h);font-weight:800;font-size:13px;color:#fff;background:linear-gradient(135deg,#1f6b5c,#06b6d4);cursor:pointer}
+.painelbtn{background:linear-gradient(135deg,#6d28d9,#0ea371)!important}
+#painelmap{height:260px;border-radius:12px;overflow:hidden;margin:4px 0 10px;background:#eef3f2}
+.funrow{display:flex;align-items:center;gap:10px;margin:6px 0}
+.funrow .lb{flex:none;width:140px;font-size:12.5px;color:#30514a;font-weight:700}
+.funrow .bar{flex:1;height:22px;background:#eef3f2;border-radius:6px;overflow:hidden}
+.funrow .bar>span{display:block;height:100%;background:linear-gradient(90deg,#1f6b5c,#06b6d4)}
+.funrow .vl{flex:none;width:34px;text-align:right;font-weight:800;color:#15514a;font-size:13px}
+.cluslist,.poloslist{font-size:12.5px;color:#30514a}
+.clusitem{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.poloitem{padding:8px 2px;border-bottom:1px solid var(--line)}
+.poloitem.hot{background:#f2fbf7;border-radius:8px;padding:8px}
+.poloitem .pe{font-weight:800;color:#15514a}
+.poloitem .mu{color:#56756f;font-size:11.5px;margin-top:2px}
 #pagmap{height:200px;border-radius:14px;overflow:hidden;border:1px solid var(--line);flex:none}
 .paglist{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;margin-top:10px}
 .paggrp{margin:14px 0 8px;font-family:var(--h);font-weight:800;font-size:12.5px;letter-spacing:.04em;text-transform:uppercase}
@@ -198,8 +218,19 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
     <div class="txt" id="loctxt"><b>Marque sua propriedade</b><br><span class="muted">onde fica seu cultivo — pra achar quem está na sua rota e ratear o frete</span></div>
     <button id="locbtn">Marcar</button>
   </div>
+  <div class="comof" id="comof">
+    <h3>💡 Como funciona a compra coletiva</h3>
+    <p>Produtores vizinhos se juntam para comprar insumos (ração, corretivos, alevinos…) em volume e <b>ratear o frete</b> — pagando mais barato do que sozinho.</p>
+    <div class="pts">
+      <div class="pt">💰 <span><b>Economia:</b> preço de atacado e frete dividido entre vizinhos.</span></div>
+      <div class="pt">🔒 <span><b>Segurança:</b> você paga pelo app (Pix/Cakto) e o sistema confirma na hora — sem “confia em mim”.</span></div>
+      <div class="pt">📍 <span><b>Perto de você:</b> o mapa mostra quem está na sua rota e as compras abertas.</span></div>
+    </div>
+    <button class="cta" id="comofcta">🛒 Ver compras abertas</button>
+  </div>
   <button class="pedbtn" id="pedbtn">📋 Montar meu pedido</button>
   <button class="pedbtn" id="pagbtn" style="background:linear-gradient(135deg,#0ea371,#0891b2);margin-top:8px">💳 Pedidos e pagamentos</button>
+  <button class="pedbtn painelbtn" id="painelbtn" style="margin-top:8px">📊 Painel do organizador</button>
   <div id="map"></div>
   <div id="conteudo"><div class="empty">Carregando…</div></div>
 </div>
@@ -294,6 +325,20 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
     </div>
     <div id="pagmap"></div>
     <div class="paglist" id="paglist"><div class="pagempty">Carregando…</div></div>
+  </div>
+</div>
+
+<div class="ov" id="painelov">
+  <div class="sheet pagsheet">
+    <div class="paghead"><h2>Painel</h2><button class="pagx" id="painelfechar" aria-label="Fechar">✕</button></div>
+    <div class="pagseg" id="painelseg">
+      <button type="button" data-pseg="clusters" class="on">🧭 Clusters</button>
+      <button type="button" data-pseg="funil">📉 Funil</button>
+      <button type="button" data-pseg="polos">🗺️ Polos</button>
+    </div>
+    <div id="painel-clusters"><div id="painelmap"></div><div class="cluslist" id="cluslist"></div></div>
+    <div id="painel-funil" style="display:none"></div>
+    <div id="painel-polos" style="display:none"></div>
   </div>
 </div>
 
@@ -796,6 +841,51 @@ function pagRender(){
   el('paglist').innerHTML=h;
 }
 if(el('pagbtn')) el('pagbtn').onclick=abrirPagamentos;
+
+// ===== Painel do organizador: clusters, funil, polos =====
+let painelMap=null, painelLayer=null, painelSeg='clusters', painelPedidos=[];
+const POLOS_BR=[
+ {n:1,uf:'Maranhão (base)',mu:'Chapadinha, Vargem Grande, Anapurus, Mata Roma, Médio Mearim',t:'59,6 mil t · começar aqui',hot:true},
+ {n:2,uf:'Ceará',mu:'Baixo Jaguaribe / Castanhão',t:'tanque-rede em açudes'},
+ {n:3,uf:'Bahia / Pernambuco',mu:'Vale do São Francisco (Xingó, Petrolina–Juazeiro)',t:'tanque-rede'},
+ {n:4,uf:'Paraná',mu:'Oeste: Toledo, Cascavel',t:'273 mil t · maior polo'},
+ {n:5,uf:'São Paulo',mu:'Noroeste: Ilha Solteira',t:'94 mil t'},
+ {n:6,uf:'Minas Gerais',mu:'Triângulo e reservatórios',t:'78 mil t'},
+ {n:7,uf:'Santa Catarina',mu:'Oeste catarinense',t:'63 mil t'}
+];
+function painelPontos(){ const pts=[]; if(myLoc) pts.push({lat:myLoc.lat,lng:myLoc.lng,tipo:'eu'}); grupos.forEach(g=>{ if(g.lat!=null&&g.lng!=null) pts.push({lat:g.lat,lng:g.lng,tipo:'compra'}); }); parts.forEach(p=>{ if(p.lat!=null&&p.lng!=null) pts.push({lat:p.lat,lng:p.lng,tipo:'part'}); }); return pts; }
+function clusterizar(pts,raio){ const cl=[]; pts.forEach(p=>{ let found=null; for(const c of cl){ if(km(c.lat,c.lng,p.lat,p.lng)<=raio){ found=c; break; } } if(found){ found.lat=(found.lat*found.n+p.lat)/(found.n+1); found.lng=(found.lng*found.n+p.lng)/(found.n+1); found.n++; found.pts.push(p); } else cl.push({lat:p.lat,lng:p.lng,n:1,pts:[p]}); }); return cl.sort((a,b)=>b.n-a.n); }
+async function abrirPainel(){ el('painelov').classList.add('on'); if(sb&&user){ try{ const r=await sb.from('mercado_pedidos').select('pago,status'); painelPedidos=r.error?[]:(r.data||[]); }catch(e){ painelPedidos=[]; } } painelTab('clusters'); }
+function painelTab(seg){ painelSeg=seg; const sg=el('painelseg'); if(sg) sg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.pseg===seg)); el('painel-clusters').style.display=seg==='clusters'?'block':'none'; el('painel-funil').style.display=seg==='funil'?'block':'none'; el('painel-polos').style.display=seg==='polos'?'block':'none'; painelRender(); }
+function painelRender(){ if(painelSeg==='clusters') painelClusters(); else if(painelSeg==='funil') painelFunil(); else painelPolos(); }
+function painelClusters(){
+  const pts=painelPontos(), cl=clusterizar(pts,RAIO_ROTA), host=el('painelmap');
+  if(!window.L){ if(host) host.style.display='none'; el('cluslist').innerHTML='<div class="pagempty">Mapa indisponível agora.</div>'; return; }
+  host.style.display='block';
+  if(!painelMap){ painelMap=L.map('painelmap',{zoomControl:false,attributionControl:false}).setView([myLoc?myLoc.lat:-5.5,myLoc?myLoc.lng:-37],5); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(painelMap); painelLayer=L.layerGroup().addTo(painelMap); }
+  setTimeout(()=>{ try{ painelMap.invalidateSize(); }catch(e){} },90);
+  painelLayer.clearLayers(); const bounds=[];
+  cl.forEach((c,i)=>{ L.circle([c.lat,c.lng],{radius:RAIO_ROTA*1000,color:'#1f6b5c',weight:1.2,fillColor:'#1f6b5c',fillOpacity:.08}).addTo(painelLayer); L.marker([c.lat,c.lng],{icon:L.divIcon({className:'',html:'<div style="background:#6d28d9;color:#fff;border-radius:12px;padding:2px 7px;font:700 12px sans-serif">'+c.n+'</div>',iconSize:[26,20],iconAnchor:[13,10]})}).addTo(painelLayer).bindPopup('Cluster '+(i+1)+': '+c.n+' ponto(s)'); bounds.push([c.lat,c.lng]); });
+  if(bounds.length){ try{ painelMap.fitBounds(bounds,{padding:[40,40],maxZoom:9}); }catch(e){} }
+  el('cluslist').innerHTML = cl.length ? cl.map((c,i)=>'<div class="clusitem"><span><b>Cluster '+(i+1)+'</b> · '+c.lat.toFixed(3)+', '+c.lng.toFixed(3)+'</span><span><b>'+c.n+'</b> ponto(s)</span></div>').join('') : '<div class="pagempty">Marque sua propriedade e abra compras para ver os clusters por proximidade.</div>';
+}
+function painelFunil(){
+  const props=painelPontos().length;
+  const abertas=grupos.filter(g=>(g.status||'aberto')==='aberto').length;
+  const participacoes=parts.length;
+  const pagos=parts.filter(p=>p.pago).length + painelPedidos.filter(p=>p.pago).length;
+  const rows=[['Pontos no mapa',props],['Compras abertas',abertas],['Participações',participacoes],['Pagamentos confirmados',pagos]];
+  const max=Math.max(1,rows[0][1],rows[1][1],rows[2][1],rows[3][1]);
+  el('painel-funil').innerHTML='<p style="font-size:12.5px;color:#49635d;margin:2px 0 10px">Resumo do seu mercado agora (dados reais do app).</p>'+rows.map(r=>'<div class="funrow"><span class="lb">'+r[0]+'</span><span class="bar"><span style="width:'+Math.round(r[1]/max*100)+'%"></span></span><span class="vl">'+r[1]+'</span></div>').join('');
+}
+function painelPolos(){
+  el('painel-polos').innerHTML='<p style="font-size:12.5px;color:#49635d;margin:2px 0 10px">Sequência nacional por partes (produção: Peixe BR 2025). Comece pelo Maranhão.</p>'+POLOS_BR.map(p=>'<div class="poloitem'+(p.hot?' hot':'')+'"><div class="pe">'+p.n+'. '+esc(p.uf)+'</div><div class="mu">'+esc(p.mu)+' — '+esc(p.t)+'</div></div>').join('');
+}
+if(el('painelseg')) el('painelseg').addEventListener('click',e=>{ const b=e.target.closest('button[data-pseg]'); if(b) painelTab(b.dataset.pseg); });
+if(el('painelbtn')) el('painelbtn').onclick=abrirPainel;
+if(el('painelfechar')) el('painelfechar').onclick=()=>el('painelov').classList.remove('on');
+if(el('painelov')) el('painelov').onclick=e=>{ if(e.target===el('painelov')) el('painelov').classList.remove('on'); };
+if(el('comofcta')) el('comofcta').onclick=()=>{ const c=el('conteudo'); if(c) c.scrollIntoView({behavior:'smooth',block:'start'}); };
 if(el('pagfechar')) el('pagfechar').onclick=fecharPag;
 if(el('pagov')) el('pagov').onclick=(e)=>{ if(e.target===el('pagov')) fecharPag(); };
 if(el('pagseg')) el('pagseg').querySelectorAll('button').forEach(b=>b.onclick=()=>{ pagSeg=b.dataset.seg; pagRender(); pagMapa(); });
