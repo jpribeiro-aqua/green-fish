@@ -177,6 +177,9 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
 .poloitem.hot{background:#f2fbf7;border-radius:8px;padding:8px}
 .poloitem .pe{font-weight:800;color:#15514a}
 .poloitem .mu{color:#56756f;font-size:11.5px;margin-top:2px}
+#propmap{height:240px;border-radius:12px;overflow:hidden;margin:4px 0 10px;background:#eef3f2}
+.pin-prop{width:12px;height:12px;border-radius:50%;background:#6d28d9;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.propwa{font-size:12px;color:#0ea371;font-weight:700;text-decoration:none}
 #pagmap{height:200px;border-radius:14px;overflow:hidden;border:1px solid var(--line);flex:none}
 .paglist{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;margin-top:10px}
 .paggrp{margin:14px 0 8px;font-family:var(--h);font-weight:800;font-size:12.5px;letter-spacing:.04em;text-transform:uppercase}
@@ -335,10 +338,16 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
       <button type="button" data-pseg="clusters" class="on">🧭 Clusters</button>
       <button type="button" data-pseg="funil">📉 Funil</button>
       <button type="button" data-pseg="polos">🗺️ Polos</button>
+      <button type="button" data-pseg="props">🏡 Propriedades</button>
     </div>
     <div id="painel-clusters"><div id="painelmap"></div><div class="cluslist" id="cluslist"></div></div>
     <div id="painel-funil" style="display:none"></div>
     <div id="painel-polos" style="display:none"></div>
+    <div id="painel-props" style="display:none">
+      <p style="font-size:12.5px;color:#49635d;margin:2px 0 8px">Propriedades vindas da <b>Prospecção rural</b> do app (CAR, INCRA, OSM, CNPJ). <span id="propcount" style="font-weight:800;color:#15514a"></span></p>
+      <div id="propmap"></div>
+      <div class="cluslist" id="proplist"></div>
+    </div>
   </div>
 </div>
 
@@ -856,8 +865,8 @@ const POLOS_BR=[
 function painelPontos(){ const pts=[]; if(myLoc) pts.push({lat:myLoc.lat,lng:myLoc.lng,tipo:'eu'}); grupos.forEach(g=>{ if(g.lat!=null&&g.lng!=null) pts.push({lat:g.lat,lng:g.lng,tipo:'compra'}); }); parts.forEach(p=>{ if(p.lat!=null&&p.lng!=null) pts.push({lat:p.lat,lng:p.lng,tipo:'part'}); }); return pts; }
 function clusterizar(pts,raio){ const cl=[]; pts.forEach(p=>{ let found=null; for(const c of cl){ if(km(c.lat,c.lng,p.lat,p.lng)<=raio){ found=c; break; } } if(found){ found.lat=(found.lat*found.n+p.lat)/(found.n+1); found.lng=(found.lng*found.n+p.lng)/(found.n+1); found.n++; found.pts.push(p); } else cl.push({lat:p.lat,lng:p.lng,n:1,pts:[p]}); }); return cl.sort((a,b)=>b.n-a.n); }
 async function abrirPainel(){ el('painelov').classList.add('on'); if(sb&&user){ try{ const r=await sb.from('mercado_pedidos').select('pago,status'); painelPedidos=r.error?[]:(r.data||[]); }catch(e){ painelPedidos=[]; } } painelTab('clusters'); }
-function painelTab(seg){ painelSeg=seg; const sg=el('painelseg'); if(sg) sg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.pseg===seg)); el('painel-clusters').style.display=seg==='clusters'?'block':'none'; el('painel-funil').style.display=seg==='funil'?'block':'none'; el('painel-polos').style.display=seg==='polos'?'block':'none'; painelRender(); }
-function painelRender(){ if(painelSeg==='clusters') painelClusters(); else if(painelSeg==='funil') painelFunil(); else painelPolos(); }
+function painelTab(seg){ painelSeg=seg; const sg=el('painelseg'); if(sg) sg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.pseg===seg)); el('painel-clusters').style.display=seg==='clusters'?'block':'none'; el('painel-funil').style.display=seg==='funil'?'block':'none'; el('painel-polos').style.display=seg==='polos'?'block':'none'; el('painel-props').style.display=seg==='props'?'block':'none'; painelRender(); }
+function painelRender(){ if(painelSeg==='clusters') painelClusters(); else if(painelSeg==='funil') painelFunil(); else if(painelSeg==='props') painelProps(); else painelPolos(); }
 function painelClusters(){
   const pts=painelPontos(), cl=clusterizar(pts,RAIO_ROTA), host=el('painelmap');
   if(!window.L){ if(host) host.style.display='none'; el('cluslist').innerHTML='<div class="pagempty">Mapa indisponível agora.</div>'; return; }
@@ -877,6 +886,24 @@ function painelFunil(){
   const rows=[['Pontos no mapa',props],['Compras abertas',abertas],['Participações',participacoes],['Pagamentos confirmados',pagos]];
   const max=Math.max(1,rows[0][1],rows[1][1],rows[2][1],rows[3][1]);
   el('painel-funil').innerHTML='<p style="font-size:12.5px;color:#49635d;margin:2px 0 10px">Resumo do seu mercado agora (dados reais do app).</p>'+rows.map(r=>'<div class="funrow"><span class="lb">'+r[0]+'</span><span class="bar"><span style="width:'+Math.round(r[1]/max*100)+'%"></span></span><span class="vl">'+r[1]+'</span></div>').join('');
+}
+let propMap=null, propLayer=null;
+function lerProspRural(){ try{ const R=JSON.parse(localStorage.getItem('greenfish-rural')||'null'); if(!R||!Array.isArray(R.itens)) return []; return R.itens.map(x=>{ const la=+x.lat, lo=+(x.lon!=null?x.lon:x.lng); if(!isFinite(la)||!isFinite(lo)) return null; return {nome:x.nome||x.razao||x.nomeReg||'(sem nome)', lat:la, lng:lo, mun:x.mun||'', atv:(typeof x.atv==='string'?x.atv:'')||x.cnae||'', fonte:x.fonte||'', end:x.end||'', tel:x.tel||x.wa||''}; }).filter(Boolean); }catch(e){ return []; } }
+function painelProps(){
+  const ps=lerProspRural(), host=el('propmap');
+  if(!ps.length){ if(host) host.style.display='none'; const c=el('propcount'); if(c) c.textContent=''; el('proplist').innerHTML='<div class="pagempty">Nenhuma propriedade prospectada ainda.<br>No app principal, abra <b>\uD83D\uDED2 Camada de mercado \u203A Prospec\u00e7\u00e3o rural</b>, escolha a \u00e1rea e toque em <b>\uD83D\uDD0E Buscar</b>. As propriedades aparecem aqui sozinhas.</div>'; return; }
+  const cl=clusterizar(ps.map(p=>({lat:p.lat,lng:p.lng})),RAIO_ROTA);
+  if(window.L){ host.style.display='block';
+    if(!propMap){ propMap=L.map('propmap',{zoomControl:false,attributionControl:false}).setView([myLoc?myLoc.lat:-5.5,myLoc?myLoc.lng:-37],5); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(propMap); propLayer=L.layerGroup().addTo(propMap); }
+    setTimeout(()=>{ try{ propMap.invalidateSize(); }catch(e){} },90);
+    propLayer.clearLayers(); const bounds=[];
+    cl.forEach(c=>{ L.circle([c.lat,c.lng],{radius:RAIO_ROTA*1000,color:'#6d28d9',weight:1,fillColor:'#6d28d9',fillOpacity:.05}).addTo(propLayer); });
+    ps.forEach(p=>{ L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',html:'<div class="pin-prop"></div>',iconSize:[12,12],iconAnchor:[6,6]})}).addTo(propLayer).bindPopup('<b>'+esc(p.nome)+'</b>'+(p.mun?'<br>'+esc(p.mun):'')+(p.fonte?'<br><small>'+esc(p.fonte)+'</small>':'')); bounds.push([p.lat,p.lng]); });
+    if(bounds.length){ try{ propMap.fitBounds(bounds,{padding:[30,30],maxZoom:10}); }catch(e){} }
+  } else if(host) host.style.display='none';
+  const withD = myLoc? ps.map(p=>Object.assign({},p,{_km:km(myLoc.lat,myLoc.lng,p.lat,p.lng)})).sort((a,b)=>(a._km==null?1e9:a._km)-(b._km==null?1e9:b._km)) : ps;
+  el('propcount').textContent = ps.length+' propriedade(s) \u00b7 '+cl.length+' cluster(s)';
+  el('proplist').innerHTML = withD.slice(0,200).map(p=>{ const d=(p._km!=null)?' \u00b7 '+(p._km<1?'<1':Math.round(p._km))+' km':''; const tel=String(p.tel||'').replace(/\D/g,''); const wa=tel?'<a href="https://wa.me/'+tel+'" target="_blank" class="propwa">WhatsApp</a>':''; return '<div class="clusitem"><span><b>'+esc(p.nome)+'</b><br><small>'+esc([p.mun,p.atv,p.fonte].filter(Boolean).join(' \u00b7 '))+d+'</small></span><span>'+wa+'</span></div>'; }).join('');
 }
 function painelPolos(){
   el('painel-polos').innerHTML='<p style="font-size:12.5px;color:#49635d;margin:2px 0 10px">Sequência nacional por partes (produção: Peixe BR 2025). Comece pelo Maranhão.</p>'+POLOS_BR.map(p=>'<div class="poloitem'+(p.hot?' hot':'')+'"><div class="pe">'+p.n+'. '+esc(p.uf)+'</div><div class="mu">'+esc(p.mu)+' — '+esc(p.t)+'</div></div>').join('');
