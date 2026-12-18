@@ -929,21 +929,40 @@ async function prospectarProps(){
   }catch(e){ propStatus('N\u00e3o consegui buscar agora (tente de novo em instantes).'); }
   finally{ if(btn) btn.disabled=false; }
 }
+let propFiltro='todas';
+function propCat(atv){ var a=(atv||'').toLowerCase(); if(a.indexOf('aquicult')>=0||a.indexOf('piscicult')>=0) return 'aqua'; if(a.indexOf('agropec')>=0||a.indexOf('ra\u00e7\u00e3o')>=0||a.indexOf('racao')>=0||a.indexOf('pet')>=0||a.indexOf('insumo')>=0) return 'agro'; if(a.indexOf('fazenda')>=0) return 'faz'; return 'outros'; }
+function convidarProp(nome,tel){
+  var base=(window.RAS_CONFIG&&RAS_CONFIG.appUrl)?RAS_CONFIG.appUrl:(location.origin+'/');
+  var msg='Ol\u00e1! Estou organizando uma *compra coletiva de insumos* (ra\u00e7\u00e3o e outros) pelo app AuFish pra dividir o frete e pagar mais barato \u2014 com seguran\u00e7a no pagamento. Quer participar? '+base;
+  var t=String(tel||'').replace(/\D/g,'');
+  if(t){ if(t.length<=11) t='55'+t; window.open('https://wa.me/'+t+'?text='+encodeURIComponent(msg),'_blank'); return; }
+  if(navigator.share){ navigator.share({text:msg}).catch(function(){}); return; }
+  try{ navigator.clipboard.writeText(msg); toast('Convite copiado \u2014 cole no WhatsApp'); }catch(e){ toast('Convite pronto para copiar'); }
+}
 function painelProps(){
-  const ps=lerProspRural(), host=el('propmap');
-  if(!ps.length){ if(host) host.style.display='none'; const c=el('propcount'); if(c) c.textContent=''; el('proplist').innerHTML='<div class="pagempty">Nenhuma propriedade prospectada ainda.<br>No app principal, abra <b>\uD83D\uDED2 Camada de mercado \u203A Prospec\u00e7\u00e3o rural</b>, escolha a \u00e1rea e toque em <b>\uD83D\uDD0E Buscar</b>. As propriedades aparecem aqui sozinhas.</div>'; return; }
-  const cl=clusterizar(ps.map(p=>({lat:p.lat,lng:p.lng})),RAIO_ROTA);
+  const all=lerProspRural(), host=el('propmap');
+  if(!all.length){ if(host) host.style.display='none'; const c=el('propcount'); if(c) c.textContent=''; el('proplist').innerHTML='<div class="pagempty">Nenhuma propriedade prospectada ainda.<br>No app principal, abra <b>\uD83D\uDED2 Camada de mercado \u203A Prospec\u00e7\u00e3o rural</b>, escolha a \u00e1rea e toque em <b>\uD83D\uDD0E Buscar</b>. As propriedades aparecem aqui sozinhas.</div>'; return; }
+  const cnt={todas:all.length,aqua:0,agro:0,faz:0,outros:0};
+  all.forEach(function(p){ cnt[propCat(p.atv)]++; });
+  if(propFiltro!=='todas' && !cnt[propFiltro]) propFiltro='todas';
+  const ps = propFiltro==='todas'? all : all.filter(function(p){ return propCat(p.atv)===propFiltro; });
+  const cl=clusterizar(ps.map(function(p){return {lat:p.lat,lng:p.lng};}),RAIO_ROTA);
   if(window.L){ host.style.display='block';
     if(!propMap){ propMap=L.map('propmap',{zoomControl:false,attributionControl:false}).setView([myLoc?myLoc.lat:-5.5,myLoc?myLoc.lng:-37],5); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(propMap); propLayer=L.layerGroup().addTo(propMap); }
-    setTimeout(()=>{ try{ propMap.invalidateSize(); }catch(e){} },90);
+    setTimeout(function(){ try{ propMap.invalidateSize(); }catch(e){} },90);
     propLayer.clearLayers(); const bounds=[];
-    cl.forEach(c=>{ L.circle([c.lat,c.lng],{radius:RAIO_ROTA*1000,color:'#6d28d9',weight:1,fillColor:'#6d28d9',fillOpacity:.05}).addTo(propLayer); });
-    ps.forEach(p=>{ L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',html:'<div class="pin-prop"></div>',iconSize:[12,12],iconAnchor:[6,6]})}).addTo(propLayer).bindPopup('<b>'+esc(p.nome)+'</b>'+(p.mun?'<br>'+esc(p.mun):'')+(p.fonte?'<br><small>'+esc(p.fonte)+'</small>':'')); bounds.push([p.lat,p.lng]); });
+    cl.forEach(function(c){ L.circle([c.lat,c.lng],{radius:RAIO_ROTA*1000,color:'#6d28d9',weight:1,fillColor:'#6d28d9',fillOpacity:.05}).addTo(propLayer); });
+    ps.forEach(function(p){ L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',html:'<div class="pin-prop"></div>',iconSize:[12,12],iconAnchor:[6,6]})}).addTo(propLayer).bindPopup('<b>'+esc(p.nome)+'</b>'+(p.mun?'<br>'+esc(p.mun):'')+(p.fonte?'<br><small>'+esc(p.fonte)+'</small>':'')); bounds.push([p.lat,p.lng]); });
     if(bounds.length){ try{ propMap.fitBounds(bounds,{padding:[30,30],maxZoom:10}); }catch(e){} }
   } else if(host) host.style.display='none';
-  const withD = myLoc? ps.map(p=>Object.assign({},p,{_km:km(myLoc.lat,myLoc.lng,p.lat,p.lng)})).sort((a,b)=>(a._km==null?1e9:a._km)-(b._km==null?1e9:b._km)) : ps;
-  el('propcount').textContent = ps.length+' propriedade(s) \u00b7 '+cl.length+' cluster(s)';
-  el('proplist').innerHTML = withD.slice(0,200).map(p=>{ const d=(p._km!=null)?' \u00b7 '+(p._km<1?'<1':Math.round(p._km))+' km':''; const tel=String(p.tel||'').replace(/\D/g,''); const wa=tel?'<a href="https://wa.me/'+tel+'" target="_blank" class="propwa">WhatsApp</a>':''; return '<div class="clusitem"><span><b>'+esc(p.nome)+'</b><br><small>'+esc([p.mun,p.atv,p.fonte].filter(Boolean).join(' \u00b7 '))+d+'</small></span><span>'+wa+'</span></div>'; }).join('');
+  const withD = myLoc? ps.map(function(p){ return Object.assign({},p,{_km:km(myLoc.lat,myLoc.lng,p.lat,p.lng)}); }).sort(function(a,b){ return (a._km==null?1e9:a._km)-(b._km==null?1e9:b._km); }) : ps;
+  el('propcount').textContent = (propFiltro==='todas'? all.length+' propriedade(s)' : ps.length+' de '+all.length)+' \u00b7 '+cl.length+' cluster(s)';
+  var chipDef=[['todas','Todas'],['aqua','Aquicultura'],['agro','Agro/ra\u00e7\u00e3o'],['faz','Fazenda'],['outros','Outros']];
+  var chips='<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px">'+chipDef.filter(function(c){return c[0]==='todas'||cnt[c[0]];}).map(function(c){ var on=propFiltro===c[0]; return '<button data-pf="'+c[0]+'" style="padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;cursor:pointer;'+(on?'background:#0ea371;color:#fff;border:1px solid #0ea371':'background:#fff;color:#374151;border:1px solid #d1d5db')+'">'+c[1]+' ('+cnt[c[0]]+')</button>'; }).join('')+'</div>';
+  var list=withD.slice(0,200).map(function(p){ var d=(p._km!=null)?' \u00b7 '+(p._km<1?'<1':Math.round(p._km))+' km':''; return '<div class="clusitem"><span><b>'+esc(p.nome)+'</b><br><small>'+esc([p.mun,p.atv,p.fonte].filter(Boolean).join(' \u00b7 '))+d+'</small></span><span><button data-conv="1" data-nome="'+esc(p.nome)+'" data-tel="'+esc(String(p.tel||''))+'" style="padding:5px 10px;border-radius:8px;border:0;background:#25d366;color:#fff;font-weight:700;font-size:12px;cursor:pointer;white-space:nowrap">\uD83D\uDCF2 Convidar</button></span></div>'; }).join('');
+  var lst=el('proplist'); lst.innerHTML=chips+list;
+  lst.querySelectorAll('[data-pf]').forEach(function(b){ b.onclick=function(){ propFiltro=this.getAttribute('data-pf'); painelProps(); }; });
+  lst.querySelectorAll('[data-conv]').forEach(function(b){ b.onclick=function(){ convidarProp(this.getAttribute('data-nome'),this.getAttribute('data-tel')); }; });
 }
 function painelPolos(){
   el('painel-polos').innerHTML='<p style="font-size:12.5px;color:#49635d;margin:2px 0 10px">Sequência nacional por partes (produção: Peixe BR 2025). Comece pelo Maranhão.</p>'+POLOS_BR.map(p=>'<div class="poloitem'+(p.hot?' hot':'')+'"><div class="pe">'+p.n+'. '+esc(p.uf)+'</div><div class="mu">'+esc(p.mu)+' — '+esc(p.t)+'</div></div>').join('');
