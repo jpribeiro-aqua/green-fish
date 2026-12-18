@@ -235,7 +235,7 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script type="module">
 let sb=null, user=null, grupos=[], parts=[], catAtiva='todas';
-let myLoc=null, map=null, layer=null, formLoc=null, fPrazoDias=7;
+let myLoc=null, map=null, layer=null, formLoc=null, fPrazoDias=7, layerEu=null, layerGrupos=null, layerCtl=null;
 const RAIO_ROTA=70; // km: "na sua rota"
 const el=id=>document.getElementById(id);
 const toast=(m)=>{const t=el('toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),2600);};
@@ -300,7 +300,13 @@ function abrirPicker(inicial,titulo,cb){
     if(!window.L){ toast('Mapa indisponível agora.'); return; }
     if(!pickMap){
       pickMap=L.map('pickmap',{attributionControl:false}).setView([c.lat,c.lng],z);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18}).addTo(pickMap);
+      const pbase={
+        'Satélite':L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'© Esri, Maxar'}),
+        'Ruas':L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}),
+        'Relevo':L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'© OpenTopoMap'})
+      };
+      pbase['Satélite'].addTo(pickMap);
+      L.control.layers(pbase,null,{collapsed:true,position:'topright'}).addTo(pickMap);
       pickMap.on('click',e=>colocarPin(e.latlng,true));
     }else{ pickMap.setView([c.lat,c.lng],z); }
     if(pickMarker){ pickMarker.remove(); pickMarker=null; }
@@ -344,15 +350,22 @@ function desenharMapa(){
   el('map').classList.add('on');
   if(!map){
     map=L.map('map',{zoomControl:false,attributionControl:false}).setView([myLoc?myLoc.lat:-5.5, myLoc?myLoc.lng:-37],6);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:17}).addTo(map);
+    const base={
+      'Ruas':L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}),
+      'Satélite':L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'© Esri, Maxar'}),
+      'Relevo':L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'© OpenTopoMap'})
+    };
+    base['Ruas'].addTo(map);
+    layerEu=L.layerGroup().addTo(map);
+    layerGrupos=L.layerGroup().addTo(map);
+    layerCtl=L.control.layers(base,{'📍 Minha propriedade':layerEu,'🛒 Compras (grupos)':layerGrupos},{collapsed:true,position:'topright'}).addTo(map);
   }
-  if(layer) layer.remove();
-  layer=L.layerGroup().addTo(map);
+  layerEu.clearLayers(); layerGrupos.clearLayers();
   const pts=[];
-  if(myLoc){ L.marker([myLoc.lat,myLoc.lng],{icon:L.divIcon({className:'',html:'<div class="pin-eu"></div>',iconSize:[18,18],iconAnchor:[9,9]})}).addTo(layer).bindPopup('Você'); pts.push([myLoc.lat,myLoc.lng]); }
+  if(myLoc){ L.marker([myLoc.lat,myLoc.lng],{icon:L.divIcon({className:'',html:'<div class="pin-eu"></div>',iconSize:[18,18],iconAnchor:[9,9]})}).addTo(layerEu).bindPopup('Você'); pts.push([myLoc.lat,myLoc.lng]); }
   comGeo.forEach(g=>{
     L.marker([g.lat,g.lng],{icon:L.divIcon({className:'',html:'<div class="pin-g"></div>',iconSize:[16,16],iconAnchor:[8,15]})})
-      .addTo(layer).bindPopup(`<b>${esc(g.titulo)}</b><br>${reais(g.preco_grupo)}${g.unidade?' / '+esc(g.unidade):''}`);
+      .addTo(layerGrupos).bindPopup(`<b>${esc(g.titulo)}</b><br>${reais(g.preco_grupo)}${g.unidade?' / '+esc(g.unidade):''}`);
     pts.push([g.lat,g.lng]);
   });
   if(pts.length>1){ map.fitBounds(pts,{padding:[30,30],maxZoom:12}); }
