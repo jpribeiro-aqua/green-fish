@@ -39,8 +39,12 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--b);line-hei
 .loc .muted{color:var(--muted)}
 .loc button{border:none;background:var(--brand);color:#fff;font-family:var(--h);font-weight:800;font-size:12.5px;padding:9px 13px;border-radius:10px;cursor:pointer;white-space:nowrap}
 .loc.on{background:#e8f8ef;border-color:#bfe8d3}
-#map{height:0;opacity:0;transition:opacity .3s;border-radius:16px;overflow:hidden;margin-top:12px;border:1px solid var(--line)}
+#map{position:relative;height:0;opacity:0;transition:opacity .3s;border-radius:16px;overflow:hidden;margin-top:12px;border:1px solid var(--line)}
 #map.on{height:210px;opacity:1}
+.mapfs-btn{position:absolute;top:10px;left:10px;z-index:1200;width:38px;height:38px;border:0;border-radius:10px;background:rgba(15,42,38,.88);color:#fff;font-size:17px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.28);display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}
+#map.cf-full{position:fixed;inset:0;height:100vh !important;width:100vw;z-index:99999;border-radius:0;margin:0;opacity:1}
+#map:fullscreen{height:100vh;width:100vw;border-radius:0}
+#map:-webkit-full-screen{height:100vh;width:100vw;border-radius:0}
 .leaflet-container{font-family:var(--b)}
 .pin-eu{background:var(--pop);width:18px;height:18px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)}
 .pin-g{background:var(--ok);width:16px;height:16px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 2px 5px rgba(0,0,0,.3)}
@@ -359,6 +363,18 @@ function desenharMapa(){
     layerEu=L.layerGroup().addTo(map);
     layerGrupos=L.layerGroup().addTo(map);
     layerCtl=L.control.layers(base,{'📍 Minha propriedade':layerEu,'🛒 Compras (grupos)':layerGrupos},{collapsed:true,position:'topright'}).addTo(map);
+    (function(){
+      const mapEl=el('map');
+      const b=document.createElement('button'); b.type='button'; b.className='mapfs-btn'; b.title='Tela cheia'; b.setAttribute('aria-label','Abrir mapa em tela cheia'); b.textContent='\u26f6';
+      mapEl.appendChild(b);
+      const on=()=>document.fullscreenElement===mapEl||document.webkitFullscreenElement===mapEl||mapEl.classList.contains('cf-full');
+      const fix=()=>{ b.textContent=on()?'\u2715':'\u26f6'; b.title=on()?'Sair da tela cheia':'Tela cheia'; setTimeout(()=>{ try{ map.invalidateSize(); }catch(e){} },150); };
+      const enter=()=>{ const r=mapEl.requestFullscreen||mapEl.webkitRequestFullscreen; if(r){ try{ const pr=r.call(mapEl); if(pr&&pr.catch) pr.catch(()=>{ mapEl.classList.add('cf-full'); fix(); }); }catch(e){ mapEl.classList.add('cf-full'); } } else { mapEl.classList.add('cf-full'); } fix(); };
+      const exit=()=>{ if(document.fullscreenElement===mapEl||document.webkitFullscreenElement===mapEl){ try{ (document.exitFullscreen||document.webkitExitFullscreen).call(document); }catch(e){} } mapEl.classList.remove('cf-full'); fix(); };
+      b.addEventListener('click',ev=>{ ev.stopPropagation(); on()?exit():enter(); });
+      document.addEventListener('fullscreenchange',fix); document.addEventListener('webkitfullscreenchange',fix);
+      document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&mapEl.classList.contains('cf-full')) exit(); });
+    })();
   }
   layerEu.clearLayers(); layerGrupos.clearLayers();
   const pts=[];
