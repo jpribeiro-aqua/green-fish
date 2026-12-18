@@ -139,6 +139,33 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
 .pedenviar{display:block;width:100%;border:none;border-radius:12px;padding:14px;font-family:var(--h);font-size:15.5px;font-weight:800;color:#fff;background:#25D366;cursor:pointer}
 .pedenviar[disabled]{background:#9fb9ad;cursor:default}
 .pedlimpar{display:block;width:100%;margin-top:8px;border:none;border-radius:12px;padding:11px;font-family:var(--h);font-size:13.5px;font-weight:700;color:#56756f;background:#eef3f2;cursor:pointer}
+/* Pedidos e pagamentos */
+.pagsheet{height:100dvh;max-height:100dvh;background:var(--bg);border-radius:0;display:flex;flex-direction:column;overflow:hidden;padding:calc(12px + env(safe-area-inset-top,0px)) 14px calc(12px + env(safe-area-inset-bottom,0px))}
+.paghead{display:flex;align-items:center;justify-content:space-between;flex:none}
+.paghead h2{margin:0;font-size:20px}
+.pagx{border:none;background:#eef3f2;color:#49635d;width:36px;height:36px;border-radius:10px;font-size:15px;cursor:pointer;flex:none}
+.pagseg{display:flex;gap:8px;margin:10px 0;flex:none}
+.pagseg button{flex:1;border:1.5px solid var(--line);background:#fff;color:#49635d;border-radius:11px;padding:10px 6px;font-family:var(--h);font-weight:800;font-size:13px;cursor:pointer}
+.pagseg button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+#pagmap{height:200px;border-radius:14px;overflow:hidden;border:1px solid var(--line);flex:none}
+.paglist{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;margin-top:10px}
+.paggrp{margin:14px 0 8px;font-family:var(--h);font-weight:800;font-size:12.5px;letter-spacing:.04em;text-transform:uppercase}
+.paggrp.pago{color:#0f9d6e}
+.paggrp.apagar{color:#c9820a}
+.pagtot{font-weight:600;color:var(--muted);font-size:12px}
+.pagcard{border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-bottom:8px;background:#fff}
+.pagcard.pago{border-left:4px solid #0f9d6e}
+.pagcard.apagar{border-left:4px solid #e0a106}
+.pagcard .t{font-weight:700;font-size:14px;line-height:1.25}
+.pagcard .m{font-size:12px;color:var(--muted);margin-top:3px}
+.pagcard .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.pagcard .acts button,.pagcard .acts a{border:none;border-radius:9px;padding:9px 12px;font-family:var(--h);font-weight:700;font-size:12.5px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:5px}
+.bpagar{background:#0891b2;color:#fff}
+.bconf{background:#0f9d6e;color:#fff}
+.bdesf{background:#eef3f2;color:#49635d}
+.pagempty{color:var(--muted);font-size:13.5px;text-align:center;padding:26px 12px;line-height:1.5}
+.pin-pago{width:16px;height:16px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#0f9d6e;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.pin-apagar{width:16px;height:16px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#e0a106;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 </style>
 </head>
 <body>
@@ -162,6 +189,7 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
     <button id="locbtn">Marcar</button>
   </div>
   <button class="pedbtn" id="pedbtn">📋 Montar meu pedido</button>
+  <button class="pedbtn" id="pagbtn" style="background:linear-gradient(135deg,#0ea371,#0891b2);margin-top:8px">💳 Pedidos e pagamentos</button>
   <div id="map"></div>
   <div id="conteudo"><div class="empty">Carregando…</div></div>
 </div>
@@ -194,6 +222,9 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
       <div><label>Cidade</label><input id="f_mun" placeholder="Sua cidade"></div>
       <div><label>UF</label><input id="f_uf" maxlength="2" placeholder="RN"></div>
     </div>
+    <label>Receber pagamento (opcional)</label>
+    <input id="f_pix" placeholder="Chave Pix (CPF, e-mail, telefone ou aleatória)">
+    <input id="f_cakto" placeholder="Link de pagamento Cakto (https://...)" style="margin-top:8px">
     <label>Fecha em quantos dias?</label>
     <div class="diaschips" id="f_dias"></div>
     <button class="locbtn" id="f_locbtn">📌 Marcar o local desta compra no mapa</button>
@@ -231,6 +262,19 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
       <button class="pedenviar" id="pedenviar" disabled>Enviar pedido pelo WhatsApp</button>
       <button class="pedlimpar" id="pedlimpar">Limpar / Fechar</button>
     </div>
+  </div>
+</div>
+
+<!-- Pedidos e pagamentos -->
+<div class="ov" id="pagov">
+  <div class="sheet pagsheet">
+    <div class="paghead"><h2>Pedidos e pagamentos</h2><button class="pagx" id="pagfechar" aria-label="Fechar">✕</button></div>
+    <div class="pagseg" id="pagseg">
+      <button type="button" data-seg="minhas" class="on">🛒 Minhas compras</button>
+      <button type="button" data-seg="org">🧑‍🌾 Como organizador</button>
+    </div>
+    <div id="pagmap"></div>
+    <div class="paglist" id="paglist"><div class="pagempty">Carregando…</div></div>
   </div>
 </div>
 
@@ -506,9 +550,12 @@ el('salvar').onclick=async()=>{
   const { data, error }=await sb.from('mercado_grupos').insert(g).select().single();
   el('salvar').disabled=false;
   if(error){ toast('Erro: '+error.message); return; }
-  if(data){ const r={grupo_id:data.id,quantidade:1}; if(loc){r.lat=loc.lat;r.lng=loc.lng;} await sb.from('mercado_participantes').insert(r); }
+  if(data){ const r={grupo_id:data.id,quantidade:1}; if(loc){r.lat=loc.lat;r.lng=loc.lng;} await sb.from('mercado_participantes').insert(r);
+    const pix=el('f_pix').value.trim(), cakto=el('f_cakto').value.trim();
+    if(pix||cakto){ try{ await sb.from('mercado_grupos').update({pix_chave:pix||null,cakto_link:cakto||null}).eq('id',data.id); }catch(e){} }
+  }
   el('ov').classList.remove('on');
-  ['f_titulo','f_cheio','f_grupo','f_unid','f_mun','f_uf'].forEach(i=>el(i).value=''); fPrazoDias=7;
+  ['f_titulo','f_cheio','f_grupo','f_unid','f_mun','f_uf','f_pix','f_cakto'].forEach(i=>el(i).value=''); fPrazoDias=7;
   formLoc=null; el('f_locbtn').textContent='📍 Usar minha localização (marca no mapa)'; el('f_locbtn').classList.remove('set');
   toast('Compra aberta! Agora é chamar a galera. 🎉');
   await carregar();
@@ -579,10 +626,96 @@ el('pedenviar').onclick=()=>{
     if(doCat.length){ linhas.push('*'+lb+'*'); doCat.forEach(it=>linhas.push('• '+it+': '+pedido[it])); linhas.push(''); }
   });
   if(!linhas.length){ toast('Coloque a quantidade de pelo menos um item.'); return; }
+  const itensObj={}; for(const k in pedido){ if(pedido[k]>0) itensObj[k]=pedido[k]; }
+  try{ if(sb&&user){ const row={itens:itensObj,status:'aberto',pago:false}; if(myLoc){row.lat=myLoc.lat;row.lng=myLoc.lng;} sb.from('mercado_pedidos').insert(row).then(()=>{}); } }catch(e){}
   let msg='Olá! Quero fazer um pedido pelo AuFish 🐟:\n\n'+linhas.join('\n').trim();
   if(myLoc) msg+='\n\n📍 Minha região: https://maps.google.com/?q='+myLoc.lat+','+myLoc.lng;
   window.open('https://wa.me/'+WHATS_DONO+'?text='+encodeURIComponent(msg),'_blank');
 };
+
+
+// ===== Pedidos e pagamentos =====
+let pagSeg='minhas', pagMap=null, pagLayer=null, pagDados={grupos:[],parts:[],pedidos:[]}, pagActs={};
+function grpById(id){ return pagDados.grupos.find(x=>x.id===id); }
+function pedResumoTxt(pe){ let n=0; try{ const it=pe.itens||{}; for(const k in it) if(it[k]>0) n++; }catch(e){} const d=pe.criado_em?new Date(pe.criado_em).toLocaleDateString('pt-BR'):''; return (n?(n+' '+(n>1?'itens':'item')):'pedido')+(d?' · '+d:''); }
+async function carregarPag(){
+  try{
+    const [g,pp,pe]=await Promise.all([
+      sb.from('mercado_grupos').select('*'),
+      sb.from('mercado_participantes').select('*'),
+      sb.from('mercado_pedidos').select('*').order('criado_em',{ascending:false})
+    ]);
+    pagDados.grupos=g.data||[]; pagDados.parts=pp.error?[]:(pp.data||[]); pagDados.pedidos=pe.error?[]:(pe.data||[]); pagDados.pedErro=!!pe.error;
+  }catch(e){ pagDados={grupos:[],parts:[],pedidos:[],pedErro:true}; }
+}
+function abrirPagamentos(){ if(!user){ toast('Carregando sua conta… tente de novo em instantes.'); return; } el('pagov').classList.add('on'); el('paglist').innerHTML='<div class="pagempty">Carregando…</div>'; carregarPag().then(()=>{ pagRender(); pagMapa(); }); }
+function fecharPag(){ el('pagov').classList.remove('on'); }
+function pagItensMapa(){
+  const out=[];
+  if(pagSeg==='org'){
+    const meus=pagDados.grupos.filter(g=>g.organizador===user.id).map(g=>g.id);
+    pagDados.parts.filter(x=>meus.indexOf(x.grupo_id)>=0&&x.lat!=null&&x.lng!=null).forEach(x=>{ const g=grpById(x.grupo_id); out.push({lat:x.lat,lng:x.lng,pago:!!x.pago,label:(g?esc(g.titulo):'Compra')+'<br>'+(x.pago?'✅ pago':'⌛ a pagar')}); });
+    pagDados.pedidos.filter(pe=>meus.indexOf(pe.grupo_id)>=0&&pe.lat!=null&&pe.lng!=null).forEach(pe=>out.push({lat:pe.lat,lng:pe.lng,pago:!!pe.pago,label:'Pedido<br>'+(pe.pago?'✅ pago':'⌛ a pagar')}));
+  }else{
+    pagDados.parts.filter(x=>x.user_id===user.id&&x.lat!=null&&x.lng!=null).forEach(x=>{ const g=grpById(x.grupo_id); out.push({lat:x.lat,lng:x.lng,pago:!!x.pago,label:(g?esc(g.titulo):'Compra')+'<br>'+(x.pago?'✅ pago':'⌛ a pagar')}); });
+    pagDados.pedidos.filter(pe=>pe.user_id===user.id&&pe.lat!=null&&pe.lng!=null).forEach(pe=>out.push({lat:pe.lat,lng:pe.lng,pago:!!pe.pago,label:'Meu pedido<br>'+(pe.pago?'✅ pago':'⌛ a pagar')}));
+  }
+  return out;
+}
+function pagMapa(){
+  if(!window.L) return;
+  const pts=pagItensMapa();
+  if(!pts.length && !myLoc){ el('pagmap').style.display='none'; return; }
+  el('pagmap').style.display='';
+  if(!pagMap){ pagMap=L.map('pagmap',{zoomControl:false,attributionControl:false}).setView([myLoc?myLoc.lat:-5.5,myLoc?myLoc.lng:-37],6);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18}).addTo(pagMap); }
+  if(pagLayer) pagLayer.remove();
+  pagLayer=L.layerGroup().addTo(pagMap);
+  const bounds=[];
+  pts.forEach(pt=>{ L.marker([pt.lat,pt.lng],{icon:L.divIcon({className:'',html:'<div class="'+(pt.pago?'pin-pago':'pin-apagar')+'"></div>',iconSize:[16,16],iconAnchor:[8,15]})}).addTo(pagLayer).bindPopup(pt.label); bounds.push([pt.lat,pt.lng]); });
+  if(myLoc){ L.marker([myLoc.lat,myLoc.lng],{icon:L.divIcon({className:'',html:'<div class="pin-eu"></div>',iconSize:[18,18],iconAnchor:[9,9]})}).addTo(pagLayer).bindPopup('Você'); bounds.push([myLoc.lat,myLoc.lng]); }
+  if(bounds.length>1) pagMap.fitBounds(bounds,{padding:[28,28],maxZoom:12}); else if(bounds.length===1) pagMap.setView(bounds[0],11);
+  setTimeout(()=>{ try{ pagMap.invalidateSize(); }catch(e){} },150);
+}
+function pagarGrupo(gid){ const g=grpById(gid); if(!g){ toast('Compra não encontrada.'); return; } if(g.cakto_link){ window.open(g.cakto_link,'_blank'); return; } if(g.pix_chave){ try{ navigator.clipboard.writeText(g.pix_chave); toast('Chave Pix copiada: '+g.pix_chave+' 📋'); }catch(e){ toast('Pague no Pix: '+g.pix_chave); } return; } toast('O organizador ainda não cadastrou Pix nem link de pagamento nesta compra.'); }
+async function setPartPago(gid,uid,v){ try{ await sb.from('mercado_participantes').update({pago:v,pago_em:v?new Date().toISOString():null}).eq('grupo_id',gid).eq('user_id',uid); }catch(e){ toast('Não consegui atualizar: '+(e.message||e)); } await carregarPag(); pagRender(); pagMapa(); }
+async function setPedidoPago(id,v){ try{ await sb.from('mercado_pedidos').update({pago:v,pago_em:v?new Date().toISOString():null}).eq('id',id); }catch(e){ toast('Não consegui atualizar: '+(e.message||e)); } await carregarPag(); pagRender(); pagMapa(); }
+function pagRender(){
+  el('pagseg').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.seg===pagSeg));
+  let itens=[];
+  if(pagSeg==='org'){
+    const meus=pagDados.grupos.filter(g=>g.organizador===user.id);
+    if(!meus.length){ el('paglist').innerHTML='<div class="pagempty">Você ainda não abriu nenhuma compra em grupo.<br>Abra uma em <b>＋ Abrir compra</b> para acompanhar aqui quem já pagou.</div>'; return; }
+    const ids=meus.map(g=>g.id);
+    pagDados.parts.filter(x=>ids.indexOf(x.grupo_id)>=0).forEach(x=>{ const g=grpById(x.grupo_id), mine=x.user_id===user.id;
+      itens.push({pago:!!x.pago,titulo:(g?esc(g.titulo):'Compra')+(mine?' · (você)':''),meta:((g&&g.municipio)?esc(g.municipio)+(g.uf?'/'+esc(g.uf):'')+' · ':'')+'participante'+(x.quantidade>1?' · '+x.quantidade+' un':''),
+        acts: x.pago?[{cls:'bdesf',label:'Desfazer',fn:()=>setPartPago(x.grupo_id,x.user_id,false)}]:[{cls:'bconf',label:'✔ Confirmar pagamento',fn:()=>setPartPago(x.grupo_id,x.user_id,true)}]}); });
+    pagDados.pedidos.filter(pe=>ids.indexOf(pe.grupo_id)>=0).forEach(pe=>{ itens.push({pago:!!pe.pago,titulo:'Pedido de insumos',meta:pedResumoTxt(pe),acts: pe.pago?[{cls:'bdesf',label:'Desfazer',fn:()=>setPedidoPago(pe.id,false)}]:[{cls:'bconf',label:'✔ Confirmar',fn:()=>setPedidoPago(pe.id,true)}]}); });
+  }else{
+    pagDados.parts.filter(x=>x.user_id===user.id).forEach(x=>{ const g=grpById(x.grupo_id), acts=[];
+      if(!x.pago){ if(g&&(g.cakto_link||g.pix_chave)) acts.push({cls:'bpagar',label:'💳 Pagar',fn:()=>pagarGrupo(x.grupo_id)}); acts.push({cls:'bconf',label:'Já paguei',fn:()=>setPartPago(x.grupo_id,user.id,true)}); }
+      else acts.push({cls:'bdesf',label:'Desfazer',fn:()=>setPartPago(x.grupo_id,user.id,false)});
+      itens.push({pago:!!x.pago,titulo:(g?esc(g.titulo):'Compra'),meta:(g?reais(g.preco_grupo)+(g.unidade?' / '+esc(g.unidade):''):'')+((g&&g.municipio)?' · '+esc(g.municipio):''),acts}); });
+    pagDados.pedidos.filter(pe=>pe.user_id===user.id).forEach(pe=>{ const acts= pe.pago?[{cls:'bdesf',label:'Desfazer',fn:()=>setPedidoPago(pe.id,false)}]:[{cls:'bconf',label:'Marcar pago',fn:()=>setPedidoPago(pe.id,true)}];
+      itens.push({pago:!!pe.pago,titulo:'Meu pedido de insumos',meta:pedResumoTxt(pe),acts}); });
+    if(!itens.length){ el('paglist').innerHTML='<div class="pagempty">Você ainda não entrou em nenhuma compra nem salvou um pedido.<br>Entre numa compra aberta ou toque em <b>📋 Montar meu pedido</b> e envie.</div>'; return; }
+  }
+  const pagos=itens.filter(x=>x.pago), apagar=itens.filter(x=>!x.pago);
+  pagActs={apagar:apagar,pagos:pagos};
+  const card=(x,i,grp)=>'<div class="pagcard '+(x.pago?'pago':'apagar')+'"><div class="t">'+x.titulo+'</div><div class="m">'+x.meta+'</div>'+(x.acts.length?'<div class="acts">'+x.acts.map((a,j)=>'<button class="'+a.cls+'" data-grp="'+grp+'" data-i="'+i+'" data-j="'+j+'">'+a.label+'</button>').join('')+'</div>':'')+'</div>';
+  let h='';
+  h+='<div class="paggrp apagar">⌛ A pagar <span class="pagtot">'+apagar.length+'</span></div>';
+  h+= apagar.length? apagar.map((x,i)=>card(x,i,'apagar')).join('') : '<div class="pagempty" style="padding:10px">Nada pendente aqui. 🎉</div>';
+  h+='<div class="paggrp pago">✅ Pagos <span class="pagtot">'+pagos.length+'</span></div>';
+  h+= pagos.length? pagos.map((x,i)=>card(x,i,'pagos')).join('') : '<div class="pagempty" style="padding:10px">Nenhum pago ainda.</div>';
+  el('paglist').innerHTML=h;
+}
+if(el('pagbtn')) el('pagbtn').onclick=abrirPagamentos;
+if(el('pagfechar')) el('pagfechar').onclick=fecharPag;
+if(el('pagov')) el('pagov').onclick=(e)=>{ if(e.target===el('pagov')) fecharPag(); };
+if(el('pagseg')) el('pagseg').querySelectorAll('button').forEach(b=>b.onclick=()=>{ pagSeg=b.dataset.seg; pagRender(); pagMapa(); });
+if(el('paglist')) el('paglist').onclick=(e)=>{ const b=e.target.closest('button[data-grp]'); if(!b) return; const arr=pagActs[b.dataset.grp]; if(!arr) return; const x=arr[+b.dataset.i]; if(!x) return; const a=x.acts[+b.dataset.j]; if(a&&a.fn) a.fn(); };
+
 
 boot();
 </script>
