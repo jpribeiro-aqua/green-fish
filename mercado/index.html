@@ -225,6 +225,12 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
     <label>Receber pagamento (opcional)</label>
     <input id="f_pix" placeholder="Chave Pix (CPF, e-mail, telefone ou aleatória)">
     <input id="f_cakto" placeholder="Link de pagamento Cakto (https://...)" style="margin-top:8px">
+    <label>Como cobrar nesta compra?</label>
+    <select id="f_cobranca">
+      <option value="fixo">Valor fixo por pessoa — todos pagam o preço do grupo</option>
+      <option value="quantidade">Pelo que cada um pediu — preço × quantidade</option>
+      <option value="manual">A empresa combina com cada um — confirmação manual</option>
+    </select>
     <label>Fecha em quantos dias?</label>
     <div class="diaschips" id="f_dias"></div>
     <button class="locbtn" id="f_locbtn">📌 Marcar o local desta compra no mapa</button>
@@ -551,11 +557,11 @@ el('salvar').onclick=async()=>{
   el('salvar').disabled=false;
   if(error){ toast('Erro: '+error.message); return; }
   if(data){ const r={grupo_id:data.id,quantidade:1}; if(loc){r.lat=loc.lat;r.lng=loc.lng;} await sb.from('mercado_participantes').insert(r);
-    const pix=el('f_pix').value.trim(), cakto=el('f_cakto').value.trim();
-    if(pix||cakto){ try{ await sb.from('mercado_grupos').update({pix_chave:pix||null,cakto_link:cakto||null}).eq('id',data.id); }catch(e){} }
+    const pix=el('f_pix').value.trim(), cakto=el('f_cakto').value.trim(), cob=(el('f_cobranca')&&el('f_cobranca').value)||'fixo';
+    try{ await sb.from('mercado_grupos').update({pix_chave:pix||null,cakto_link:cakto||null,cobranca:cob}).eq('id',data.id); }catch(e){}
   }
   el('ov').classList.remove('on');
-  ['f_titulo','f_cheio','f_grupo','f_unid','f_mun','f_uf','f_pix','f_cakto'].forEach(i=>el(i).value=''); fPrazoDias=7;
+  ['f_titulo','f_cheio','f_grupo','f_unid','f_mun','f_uf','f_pix','f_cakto'].forEach(i=>el(i).value=''); if(el('f_cobranca'))el('f_cobranca').value='fixo'; fPrazoDias=7;
   formLoc=null; el('f_locbtn').textContent='📍 Usar minha localização (marca no mapa)'; el('f_locbtn').classList.remove('set');
   toast('Compra aberta! Agora é chamar a galera. 🎉');
   await carregar();
@@ -637,6 +643,8 @@ el('pedenviar').onclick=()=>{
 // ===== Pedidos e pagamentos =====
 let pagSeg='minhas', pagMap=null, pagLayer=null, pagDados={grupos:[],parts:[],pedidos:[]}, pagActs={};
 function grpById(id){ return pagDados.grupos.find(x=>x.id===id); }
+function valorDevido(g,part){ if(!g) return null; const modo=g.cobranca||'fixo'; if(modo==='manual') return null; const base=Number(g.preco_grupo)||0; if(modo==='quantidade') return base*(Number(part&&part.quantidade)||1); return base; }
+function modoTxt(g){ const m=(g&&g.cobranca)||'fixo'; return m==='quantidade'?'por quantidade':(m==='manual'?'a combinar':'valor fixo'); }
 function pedResumoTxt(pe){ let n=0; try{ const it=pe.itens||{}; for(const k in it) if(it[k]>0) n++; }catch(e){} const d=pe.criado_em?new Date(pe.criado_em).toLocaleDateString('pt-BR'):''; return (n?(n+' '+(n>1?'itens':'item')):'pedido')+(d?' · '+d:''); }
 async function carregarPag(){
   try{
@@ -678,11 +686,14 @@ function pagMapa(){
   setTimeout(()=>{ try{ pagMap.invalidateSize(); }catch(e){} },150);
 }
 async function pagarGrupo(gid){ const g=grpById(gid); if(!g){ toast('Compra não encontrada.'); return; }
+  const part=pagDados.parts.find(x=>x.grupo_id===gid && x.user_id===user.id);
+  const vd=valorDevido(g,part), modo=g.cobranca||'fixo', vtxt=(vd==null?'':' Valor: '+reais(vd)+'.');
+  if(modo==='manual' && !g.cakto_link && !g.pix_chave){ toast('Esta compra é a combinar: a empresa acerta o pagamento com você.'); return; }
   if(g.cakto_link){ const tok=((self.crypto&&crypto.randomUUID)?crypto.randomUUID():(''+Date.now()+Math.random())).replace(/[^a-z0-9]/gi,'').slice(0,24);
     try{ await sb.from('mercado_participantes').update({pagamento_ref:tok}).eq('grupo_id',gid).eq('user_id',user.id); }catch(e){}
     const sep=g.cakto_link.indexOf('?')>=0?'&':'?'; window.open(g.cakto_link+sep+'callback='+encodeURIComponent(tok),'_blank');
-    toast('Abrindo o pagamento… quando o Cakto confirmar, fica verde sozinho. ✅'); return; }
-  if(g.pix_chave){ try{ navigator.clipboard.writeText(g.pix_chave); toast('Chave Pix copiada: '+g.pix_chave+' 📋'); }catch(e){ toast('Pague no Pix: '+g.pix_chave); } return; }
+    toast((modo==='quantidade'&&vd!=null?('Pague '+reais(vd)+' ('+(Number(part&&part.quantidade)||1)+' × '+reais(g.preco_grupo)+'). '):'')+'Abrindo o pagamento… quando o Cakto confirmar, fica verde sozinho. ✅'); return; }
+  if(g.pix_chave){ try{ navigator.clipboard.writeText(g.pix_chave); toast('Chave Pix copiada: '+g.pix_chave+'.'+vtxt+' 📋'); }catch(e){ toast('Pague no Pix: '+g.pix_chave+'.'+vtxt); } return; }
   toast('O organizador ainda não cadastrou Pix nem link de pagamento nesta compra.'); }
 async function setPartPago(gid,uid,v){ try{ await sb.from('mercado_participantes').update({pago:v,pago_em:v?new Date().toISOString():null}).eq('grupo_id',gid).eq('user_id',uid); }catch(e){ toast('Não consegui atualizar: '+(e.message||e)); } await carregarPag(); pagRender(); pagMapa(); }
 async function setPedidoPago(id,v){ try{ await sb.from('mercado_pedidos').update({pago:v,pago_em:v?new Date().toISOString():null}).eq('id',id); }catch(e){ toast('Não consegui atualizar: '+(e.message||e)); } await carregarPag(); pagRender(); pagMapa(); }
@@ -693,15 +704,15 @@ function pagRender(){
     const meus=pagDados.grupos.filter(g=>g.organizador===user.id);
     if(!meus.length){ el('paglist').innerHTML='<div class="pagempty">Você ainda não abriu nenhuma compra em grupo.<br>Abra uma em <b>＋ Abrir compra</b> para acompanhar aqui quem já pagou.</div>'; return; }
     const ids=meus.map(g=>g.id);
-    pagDados.parts.filter(x=>ids.indexOf(x.grupo_id)>=0).forEach(x=>{ const g=grpById(x.grupo_id), mine=x.user_id===user.id;
-      itens.push({pago:!!x.pago,titulo:(g?esc(g.titulo):'Compra')+(mine?' · (você)':''),meta:((g&&g.municipio)?esc(g.municipio)+(g.uf?'/'+esc(g.uf):'')+' · ':'')+'participante'+(x.quantidade>1?' · '+x.quantidade+' un':''),
+    pagDados.parts.filter(x=>ids.indexOf(x.grupo_id)>=0).forEach(x=>{ const g=grpById(x.grupo_id), mine=x.user_id===user.id, vd=valorDevido(g,x);
+      itens.push({pago:!!x.pago,titulo:(g?esc(g.titulo):'Compra')+(mine?' · (você)':''),meta:((g&&g.municipio)?esc(g.municipio)+(g.uf?'/'+esc(g.uf):'')+' · ':'')+'participante'+(x.quantidade>1?' · '+x.quantidade+' un':'')+' · <b>'+(vd==null?'a combinar':reais(vd))+'</b>',
         acts: x.pago?[{cls:'bdesf',label:'Desfazer',fn:()=>setPartPago(x.grupo_id,x.user_id,false)}]:[{cls:'bconf',label:'✔ Confirmar pagamento',fn:()=>setPartPago(x.grupo_id,x.user_id,true)}]}); });
     pagDados.pedidos.filter(pe=>ids.indexOf(pe.grupo_id)>=0).forEach(pe=>{ itens.push({pago:!!pe.pago,titulo:'Pedido de insumos',meta:pedResumoTxt(pe),acts: pe.pago?[{cls:'bdesf',label:'Desfazer',fn:()=>setPedidoPago(pe.id,false)}]:[{cls:'bconf',label:'✔ Confirmar',fn:()=>setPedidoPago(pe.id,true)}]}); });
   }else{
-    pagDados.parts.filter(x=>x.user_id===user.id).forEach(x=>{ const g=grpById(x.grupo_id), acts=[];
+    pagDados.parts.filter(x=>x.user_id===user.id).forEach(x=>{ const g=grpById(x.grupo_id), acts=[], vd=valorDevido(g,x);
       if(!x.pago){ if(g&&(g.cakto_link||g.pix_chave)) acts.push({cls:'bpagar',label:'💳 Pagar',fn:()=>pagarGrupo(x.grupo_id)}); acts.push({cls:'bconf',label:'Já paguei',fn:()=>setPartPago(x.grupo_id,user.id,true)}); }
       else acts.push({cls:'bdesf',label:'Desfazer',fn:()=>setPartPago(x.grupo_id,user.id,false)});
-      itens.push({pago:!!x.pago,titulo:(g?esc(g.titulo):'Compra'),meta:(g?reais(g.preco_grupo)+(g.unidade?' / '+esc(g.unidade):''):'')+((g&&g.municipio)?' · '+esc(g.municipio):''),acts}); });
+      itens.push({pago:!!x.pago,titulo:(g?esc(g.titulo):'Compra'),meta:(g?reais(g.preco_grupo)+(g.unidade?' / '+esc(g.unidade):''):'')+((g&&g.municipio)?' · '+esc(g.municipio):'')+' · <b>'+(vd==null?'a combinar':('A pagar '+reais(vd)))+'</b>',acts}); });
     pagDados.pedidos.filter(pe=>pe.user_id===user.id).forEach(pe=>{ const acts= pe.pago?[{cls:'bdesf',label:'Desfazer',fn:()=>setPedidoPago(pe.id,false)}]:[{cls:'bconf',label:'Marcar pago',fn:()=>setPedidoPago(pe.id,true)}];
       itens.push({pago:!!pe.pago,titulo:'Meu pedido de insumos',meta:pedResumoTxt(pe),acts}); });
     if(!itens.length){ el('paglist').innerHTML='<div class="pagempty">Você ainda não entrou em nenhuma compra nem salvou um pedido.<br>Entre numa compra aberta ou toque em <b>📋 Montar meu pedido</b> e envie.</div>'; return; }

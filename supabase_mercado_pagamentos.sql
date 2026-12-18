@@ -65,3 +65,6 @@ create policy part_org_update on mercado_participantes
       where g.id = mercado_participantes.grupo_id and g.organizador = auth.uid()
     )
   );
+
+-- modo de cobranca por compra (fixo | quantidade | manual)
+alter table mercado_grupos add column if not exists cobranca text not null default 'fixo';
