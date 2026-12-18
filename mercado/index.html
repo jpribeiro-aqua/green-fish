@@ -868,13 +868,13 @@ if(el('pagbtn')) el('pagbtn').onclick=abrirPagamentos;
 let painelMap=null, painelLayer=null, painelSeg='clusters', painelPedidos=[];
 let propMap=null, propLayer=null;
 const POLOS_BR=[
- {n:1,uf:'Maranhão (base)',mu:'Chapadinha, Vargem Grande, Anapurus, Mata Roma, Médio Mearim',t:'59,6 mil t · começar aqui',hot:true},
- {n:2,uf:'Ceará',mu:'Baixo Jaguaribe / Castanhão',t:'tanque-rede em açudes'},
- {n:3,uf:'Bahia / Pernambuco',mu:'Vale do São Francisco (Xingó, Petrolina–Juazeiro)',t:'tanque-rede'},
- {n:4,uf:'Paraná',mu:'Oeste: Toledo, Cascavel',t:'273 mil t · maior polo'},
- {n:5,uf:'São Paulo',mu:'Noroeste: Ilha Solteira',t:'94 mil t'},
- {n:6,uf:'Minas Gerais',mu:'Triângulo e reservatórios',t:'78 mil t'},
- {n:7,uf:'Santa Catarina',mu:'Oeste catarinense',t:'63 mil t'}
+ {n:1,uf:'Maranhão (base)',mu:'Chapadinha, Vargem Grande, Anapurus, Mata Roma, Médio Mearim',t:'59,6 mil t · começar aqui',q:'Chapadinha MA',hot:true},
+ {n:2,uf:'Ceará',mu:'Baixo Jaguaribe / Castanhão',t:'tanque-rede em açudes',q:'Jaguaruana CE'},
+ {n:3,uf:'Bahia / Pernambuco',mu:'Vale do São Francisco (Xingó, Petrolina–Juazeiro)',t:'tanque-rede',q:'Petrolina PE'},
+ {n:4,uf:'Paraná',mu:'Oeste: Toledo, Cascavel',t:'273 mil t · maior polo',q:'Toledo PR'},
+ {n:5,uf:'São Paulo',mu:'Noroeste: Ilha Solteira',t:'94 mil t',q:'Ilha Solteira SP'},
+ {n:6,uf:'Minas Gerais',mu:'Triângulo e reservatórios',t:'78 mil t',q:'Uberlândia MG'},
+ {n:7,uf:'Santa Catarina',mu:'Oeste catarinense',t:'63 mil t',q:'Chapecó SC'}
 ];
 function painelPontos(){ const pts=[]; if(myLoc) pts.push({lat:myLoc.lat,lng:myLoc.lng,tipo:'eu'}); grupos.forEach(g=>{ if(g.lat!=null&&g.lng!=null) pts.push({lat:g.lat,lng:g.lng,tipo:'compra'}); }); parts.forEach(p=>{ if(p.lat!=null&&p.lng!=null) pts.push({lat:p.lat,lng:p.lng,tipo:'part'}); }); return pts; }
 function clusterizar(pts,raio){ const cl=[]; pts.forEach(p=>{ let found=null; for(const c of cl){ if(km(c.lat,c.lng,p.lat,p.lng)<=raio){ found=c; break; } } if(found){ found.lat=(found.lat*found.n+p.lat)/(found.n+1); found.lng=(found.lng*found.n+p.lng)/(found.n+1); found.n++; found.pts.push(p); } else cl.push({lat:p.lat,lng:p.lng,n:1,pts:[p]}); }); return cl.sort((a,b)=>b.n-a.n); }
@@ -1068,16 +1068,20 @@ function painelPolos(){
     return '<div class="poloitem'+(p.hot?' hot':'')+'" style="display:block">'
       +'<div style="display:flex;align-items:flex-start;gap:8px">'
       +'<div style="flex:1"><div class="pe">'+p.n+'. '+esc(p.uf)+'</div><div class="mu">'+esc(p.mu)+' — '+esc(p.t)+'</div></div>'
-      +'<button class="pol-st" data-n="'+p.n+'" style="flex:none;border:0;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:800;cursor:pointer;color:'+st[1]+';background:'+st[2]+';white-space:nowrap">'+st[0]+'</button></div>'
+      +'<button class="pol-st" data-n="'+p.n+'" style="flex:none;border:0;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:800;cursor:pointer;color:'+st[1]+';background:'+st[2]+';white-space:nowrap">'+st[0]+'</button></div>'+'<div style="display:flex;gap:6px;margin:7px 0 0"><button class="pol-prosp" data-n="'+p.n+'" style="flex:1;border:0;border-radius:8px;padding:7px;font-size:12.5px;font-weight:800;color:#fff;background:linear-gradient(135deg,#6d28d9,#0ea371);cursor:pointer">🔎 Ver propriedades</button><button class="pol-rota" data-n="'+p.n+'" style="flex:none;border:1px solid #cbd5d1;border-radius:8px;padding:7px 10px;font-size:12.5px;font-weight:700;color:#15514a;background:#fff;cursor:pointer">🚚 Rota</button></div>'
       +'<input class="pol-nota" data-n="'+p.n+'" value="'+esc(nota)+'" placeholder="Próximo passo…" style="width:100%;box-sizing:border-box;margin-top:6px;border:0;border-top:1px solid #eef1f0;font-size:12px;color:#56756f;padding:5px 0 1px">'
       +'</div>';
   }).join('');
-  el('painel-polos').innerHTML='<p style="font-size:12.5px;color:#49635d;margin:2px 0 4px">Sequência nacional por partes (produção: Peixe BR 2025). Toque no status pra avançar o polo. Comece pelo Maranhão.</p>'+resumo+segs+cards;
+  el('painel-polos').innerHTML='<p style="font-size:12.5px;color:#49635d;margin:2px 0 4px">Cada polo é um atalho: toque em 🔎 Ver propriedades pra achar as fazendas e pisciculturas dele no mapa (e o que produzem), e em 🚚 Rota pra montar a compra. O status (toque pra avançar) marca seu progresso. Comece pelo Maranhão.</p>'+resumo+segs+cards;
   wirePolos();
 }
+function polProspectar(n){ var p=POLOS_BR.filter(function(x){return String(x.n)===String(n);})[0]; if(!p)return; if(el('propmun'))el('propmun').value=p.q||''; painelTab('props'); if(typeof prospectarProps==='function') prospectarProps(); }
+function polIrRota(n){ painelTab('rota'); }
 function wirePolos(){
   document.querySelectorAll('#painel-polos .pol-st').forEach(function(b){ b.onclick=function(){ var n=this.getAttribute('data-n'); polEstado.st[n]=(polStIdx(n)+1)%POL_ST.length; polSave(); painelPolos(); }; });
   document.querySelectorAll('#painel-polos .pol-nota').forEach(function(x){ x.onchange=function(){ var n=this.getAttribute('data-n'); polEstado.nota[n]=this.value; polSave(); }; });
+  document.querySelectorAll('#painel-polos .pol-prosp').forEach(function(b){ b.onclick=function(){ polProspectar(this.getAttribute('data-n')); }; });
+  document.querySelectorAll('#painel-polos .pol-rota').forEach(function(b){ b.onclick=function(){ polIrRota(this.getAttribute('data-n')); }; });
 }
 if(el('painelseg')) el('painelseg').addEventListener('click',e=>{ const b=e.target.closest('button[data-pseg]'); if(b) painelTab(b.dataset.pseg); });
 if(el('painelbtn')) el('painelbtn').onclick=abrirPainel;
