@@ -1050,8 +1050,31 @@ function painelRota(){
 }
 function rotaDraw(){ var s=rotaSeq(), host=el('rotamap'); if(!window.L||!host){ if(host)host.style.display='none'; return; } if(!rotaMap){ rotaMap=L.map('rotamap',{zoomControl:false,attributionControl:false}).setView([myLoc?myLoc.lat:-5.5,myLoc?myLoc.lng:-37],5); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(rotaMap); rotaLayer=L.layerGroup().addTo(rotaMap); } setTimeout(function(){ try{ rotaMap.invalidateSize(); }catch(e){} },90); rotaLayer.clearLayers(); if(s.full.length>1) L.polyline(s.full.map(function(p){return [p.lat,p.lng];}),{color:'#0ea371',weight:3,opacity:.85}).addTo(rotaLayer); var bounds=[]; s.full.forEach(function(p,i){ var isA=s.A&&p.id===s.A.id, isB=s.B&&p.id===s.B.id; var cor=isA?'#0ea371':(isB?'#dc2626':(p.ader?'#0891b2':'#6d28d9')); var lbl=isA?'A':(isB?'B':String(i)); L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',html:'<div style="background:'+cor+';color:#fff;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 11px sans-serif;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4)">'+lbl+'</div>',iconSize:[20,20],iconAnchor:[10,10]})}).addTo(rotaLayer).bindPopup('<b>'+esc(p.nome)+'</b>'); bounds.push([p.lat,p.lng]); }); if(bounds.length){ try{ rotaMap.fitBounds(bounds,{padding:[30,30],maxZoom:11}); }catch(e){} } }
 function wireRota(){ var au=el('rotaauto'); if(au)au.onchange=function(){ rotaAuto=this.checked; rotaSave(); painelRota(); }; var b=el('rotafabbtn'); if(b)b.onclick=rotaAddFab; var fm=el('rotafabmun'); if(fm)fm.onkeydown=function(e){ if(e.key==='Enter')rotaAddFab(); }; var tr=el('rotafabtrocar'); if(tr)tr.onclick=function(){ rotaFab=null; if(rotaA==='fab')rotaA='base'; if(rotaB==='fab')rotaB='base'; rotaSave(); painelRota(); }; var sa=el('rotaA'); if(sa)sa.onchange=function(){ rotaA=this.value; rotaSave(); painelRota(); }; var sb2=el('rotaB'); if(sb2)sb2.onchange=function(){ rotaB=this.value; rotaSave(); painelRota(); }; var ap=el('rotaAddParada'); if(ap)ap.onchange=function(){ var v=this.value; if(v&&rotaParadas.indexOf(v)<0){ rotaParadas.push(v); rotaSave(); painelRota(); } }; document.querySelectorAll('#painel-rota .rotaparadax').forEach(function(x){ x.onclick=function(){ var id=this.getAttribute('data-pid'); rotaParadas=rotaParadas.filter(function(p){return p!==id;}); rotaSave(); painelRota(); }; }); document.querySelectorAll('#painel-rota .rotacusto').forEach(function(x){ x.onchange=function(){ var k=this.getAttribute('data-k'), val=parseFloat(String(this.value).replace(',','.')); if(!isNaN(val))rotaCusto[k]=val; rotaSave(); painelRota(); }; }); }
+const POL_ST=[['A fazer','#9ca3af','#f3f4f6'],['Prospectando','#2563eb','#eff6ff'],['Ativo','#0ea371','#ecfdf5']];
+let polEstado=null;
+function polLoad(){ if(polEstado) return; try{ polEstado=JSON.parse(localStorage.getItem('greenfish-polos')||'null'); }catch(e){ polEstado=null; } if(!polEstado){ polEstado={st:{'1':1},nota:{}}; polSave(); } if(!polEstado.st)polEstado.st={}; if(!polEstado.nota)polEstado.nota={}; }
+function polSave(){ try{ localStorage.setItem('greenfish-polos',JSON.stringify(polEstado)); }catch(e){} }
+function polStIdx(n){ var v=polEstado.st[n]; return (v==null?0:v)|0; }
 function painelPolos(){
-  el('painel-polos').innerHTML='<p style="font-size:12.5px;color:#49635d;margin:2px 0 10px">Sequência nacional por partes (produção: Peixe BR 2025). Comece pelo Maranhão.</p>'+POLOS_BR.map(p=>'<div class="poloitem'+(p.hot?' hot':'')+'"><div class="pe">'+p.n+'. '+esc(p.uf)+'</div><div class="mu">'+esc(p.mu)+' — '+esc(p.t)+'</div></div>').join('');
+  polLoad();
+  var ativos=0, prosp=0;
+  POLOS_BR.forEach(function(p){ var i=polStIdx(p.n); if(i===2)ativos++; else if(i===1)prosp++; });
+  var segs='<div style="display:flex;gap:3px;margin:6px 0 10px">'+POLOS_BR.map(function(p){ return '<span style="flex:1;height:7px;border-radius:4px;background:'+POL_ST[polStIdx(p.n)][1]+'"></span>'; }).join('')+'</div>';
+  var resumo='<div style="font-size:13px;font-weight:800;color:#15514a;margin-top:2px">'+ativos+' de '+POLOS_BR.length+' polos ativos'+(prosp?' · '+prosp+' prospectando':'')+'</div>';
+  var cards=POLOS_BR.map(function(p){ var i=polStIdx(p.n); var st=POL_ST[i]; var nota=polEstado.nota[p.n]||'';
+    return '<div class="poloitem'+(p.hot?' hot':'')+'" style="display:block">'
+      +'<div style="display:flex;align-items:flex-start;gap:8px">'
+      +'<div style="flex:1"><div class="pe">'+p.n+'. '+esc(p.uf)+'</div><div class="mu">'+esc(p.mu)+' — '+esc(p.t)+'</div></div>'
+      +'<button class="pol-st" data-n="'+p.n+'" style="flex:none;border:0;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:800;cursor:pointer;color:'+st[1]+';background:'+st[2]+';white-space:nowrap">'+st[0]+'</button></div>'
+      +'<input class="pol-nota" data-n="'+p.n+'" value="'+esc(nota)+'" placeholder="Próximo passo…" style="width:100%;box-sizing:border-box;margin-top:6px;border:0;border-top:1px solid #eef1f0;font-size:12px;color:#56756f;padding:5px 0 1px">'
+      +'</div>';
+  }).join('');
+  el('painel-polos').innerHTML='<p style="font-size:12.5px;color:#49635d;margin:2px 0 4px">Sequência nacional por partes (produção: Peixe BR 2025). Toque no status pra avançar o polo. Comece pelo Maranhão.</p>'+resumo+segs+cards;
+  wirePolos();
+}
+function wirePolos(){
+  document.querySelectorAll('#painel-polos .pol-st').forEach(function(b){ b.onclick=function(){ var n=this.getAttribute('data-n'); polEstado.st[n]=(polStIdx(n)+1)%POL_ST.length; polSave(); painelPolos(); }; });
+  document.querySelectorAll('#painel-polos .pol-nota').forEach(function(x){ x.onchange=function(){ var n=this.getAttribute('data-n'); polEstado.nota[n]=this.value; polSave(); }; });
 }
 if(el('painelseg')) el('painelseg').addEventListener('click',e=>{ const b=e.target.closest('button[data-pseg]'); if(b) painelTab(b.dataset.pseg); });
 if(el('painelbtn')) el('painelbtn').onclick=abrirPainel;
