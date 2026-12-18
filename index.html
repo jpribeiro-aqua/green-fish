@@ -27,7 +27,7 @@
 (()=>{const vistos=new Set();let box=null;function mostra(msg){msg=String(msg||"erro desconhecido").slice(0,600);if(vistos.has(msg)||vistos.size>8)return;vistos.add(msg);
   if(!box){box=document.createElement("div");box.id="gf-err";box.setAttribute("role","alert");document.body.appendChild(box)}
   const it=document.createElement("div");it.className="gf-err-it";it.innerHTML='<b>⚠️ Erro no app</b><code></code><span><button type="button" data-c>📋 Copiar</button><button type="button" data-x aria-label="Fechar">✕</button></span>';
-  it.querySelector("code").textContent=msg;const ver="ras-v451";
+  it.querySelector("code").textContent=msg;const ver="ras-v452";
   it.querySelector("[data-c]").onclick=e=>{const t="AuFish "+ver+" · aba "+(location.hash||"")+" · "+navigator.userAgent.slice(0,80)+"\n"+msg;const b=e.target,ok=()=>{b.textContent="✓ Copiado"},alt=()=>{try{const a=document.createElement("textarea");a.value=t;a.style.cssText="position:fixed;left:-9999px";document.body.appendChild(a);a.select();const r=document.execCommand("copy");a.remove();if(r)ok();else b.textContent="Selecione e copie o texto"}catch(_){b.textContent="Selecione e copie o texto"}};
   try{const p=navigator.clipboard&&navigator.clipboard.writeText(t);if(p&&p.then)p.then(ok,alt);else alt()}catch(_){alt()}};
   it.querySelector("[data-x]").onclick=()=>it.remove();box.appendChild(it)}
@@ -11720,7 +11720,7 @@ if(hospedado){
       if(document.querySelector("input:focus,textarea:focus,select:focus"))avisoVersao(null);else location.reload()});
     window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{
       const up=()=>r.update().catch(()=>{});setInterval(up,15*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){up();confereVersao()}})}).catch(()=>{}));}
-  const APP_VERSAO="ras-v451";
+  const APP_VERSAO="ras-v452";
   function avisoVersao(nova){let b=document.getElementById("ver-aviso");if(!b){b=document.createElement("div");b.id="ver-aviso";b.className="ver-aviso";document.body.appendChild(b)}
     b.innerHTML=`<span>Há uma versão nova do app${nova?" ("+nova+")":""}.</span><button type="button" class="btn solid" id="ver-ok">Atualizar agora</button>`;
     b.querySelector("#ver-ok").addEventListener("click",()=>{b.querySelector("#ver-ok").textContent="Atualizando…";forcaAtualizar()})}
@@ -14093,7 +14093,7 @@ function ctlHTML(){const a=areaAtual(),M=[["raio","⭕ Raio"],["mun","🏙️ Mu
     <label class="jr-f">Estados extras (CAR)<input data-rp="ufs" value="${esc(R.ufs)}" placeholder="ex.: PA, PI" style="width:110px"></label></div>
    <div class="rp-src"><b style="font-size:13px">Fontes:</b><label><input type="checkbox" data-rpf="car"${R.fontes.car?" checked":""}> CAR/SICAR — imóveis rurais (Serviço Florestal Brasileiro)</label><label><input type="checkbox" data-rpf="osm"${R.fontes.osm?" checked":""}> OpenStreetMap — fazendas, empresas e serviços</label><label><input type="checkbox" data-rpf="cnpj"${R.fontes.cnpj?" checked":""}> Receita Federal — CNPJ</label><label><input type="checkbox" data-rpf="reg"${R.fontes.reg!==false?" checked":""}> 🏛️ Áreas regularizadas — INCRA (SIGEF, SNCI, assentamentos) e órgão estadual de terras</label></div>
    ${R.fontes.cnpj?`<label class="jr-f" style="margin-top:8px">CNPJs para identificar (um por linha; opcional — os CNPJs achados no OpenStreetMap entram sozinhos)<textarea data-rp="cnpjs" rows="2" style="width:100%;max-width:520px">${esc(R.cnpjs)}</textarea></label>`:""}
-   <div class="rp-row"><button type="button" class="btn solid" data-rpgo="1"${busy?" disabled":""}>${busy?"⏳ Buscando…":"🔎 Buscar clientes"}</button><span class="hint">${a?`Área: <b>${esc(a.nome)}</b> · ${F(areaKm2(a.ring),1)} km²`:"Nenhuma área desenhada ainda."}</span></div>`}
+   <div class="rp-row"><button type="button" class="btn solid" data-rpgo="1"${busy?" disabled":""}>${busy?"⏳ Buscando…":"🔎 Buscar clientes"}</button><span class="hint">${a?`Área: <b>${esc(a.nome)}</b> · ${F(areaKm2(a.ring),1)} km²`:"Nenhuma área desenhada ainda."}</span>${(R.itens||[]).length?`<a class="rp-merc" href="mercado/" style="margin-left:10px;font-weight:700;color:#0ea371;text-decoration:none;white-space:nowrap">🛒 Ver no Mercado Coletivo</a>`:""}</div>`}
 function progHTML(){return busy||msg?`<div class="rp-prog">⏳ ${esc(msg||"buscando…")}</div>`:erro?`<div class="rp-prog err">⚠️ ${esc(erro)}</div>`:""}
 function resHTML(){const I=R.itens||[];if(!I.length)return R.quando?`<div class="note">Nenhum resultado na área. Aumente a área ou ligue mais fontes.</div>`:"";
   const L=filtrados(),cnt=k=>I.filter(x=>x.atv===k).length,porte=k=>I.filter(x=>x.porte===k).length,fonte=k=>I.filter(x=>x.fonte===k).length,car=I.filter(x=>x.fonte==="car"),haT=car.reduce((a,x)=>a+(x.ha||0),0),noF=I.filter(x=>x.funil).length,nReg=I.filter(x=>x.reg).length,regK=Object.keys(REG_T).filter(k=>I.some(x=>x.reg&&x.reg.t===k));
