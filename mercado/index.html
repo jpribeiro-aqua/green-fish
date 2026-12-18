@@ -891,16 +891,48 @@ function painelClusters(){
   if(bounds.length){ try{ painelMap.fitBounds(bounds,{padding:[40,40],maxZoom:9}); }catch(e){} }
   el('cluslist').innerHTML = cl.length ? cl.map((c,i)=>'<div class="clusitem"><span><b>Cluster '+(i+1)+'</b> · '+c.lat.toFixed(3)+', '+c.lng.toFixed(3)+'</span><span><b>'+c.n+'</b> ponto(s)</span></div>').join('') : '<div class="pagempty">Marque sua propriedade e abra compras para ver os clusters por proximidade.</div>';
 }
+const FUN_ETAPAS=[['Prospecção','#6b7280'],['Consciência','#3b82f6'],['Consideração','#8b5cf6'],['Ativação','#14b8a6'],['1ª compra','#10b981'],['Recompra','#f59e0b']];
+const FUN_TIPOS=['Propriedade','Loja de insumos','Cooperativa','Associação','Outro'];
+const FUN_PRIOS=['Alta','Média','Baixa'];
+let funLeads=null;
+function funSeed(){ return [
+  {nome:'Vargem Grande — produtores (Senar-MA)',mun:'Vargem Grande MA',tipo:'Associação',prio:'Alta',etapa:'Prospecção'},
+  {nome:'Chapadinha — piscicultores',mun:'Chapadinha MA',tipo:'Propriedade',prio:'Alta',etapa:'Prospecção'},
+  {nome:'Anapurus / Mata Roma — ATeG',mun:'Anapurus MA',tipo:'Propriedade',prio:'Média',etapa:'Consciência'},
+  {nome:'Loja de ração/agro — Chapadinha',mun:'Chapadinha MA',tipo:'Loja de insumos',prio:'Alta',etapa:'Consideração'},
+  {nome:'Médio Mearim (Pedreiras/Bacabal)',mun:'Pedreiras MA',tipo:'Propriedade',prio:'Média',etapa:'Prospecção'}
+]; }
+function funLoad(){ if(funLeads) return; try{ var r=JSON.parse(localStorage.getItem('greenfish-funil')||'null'); funLeads=(r&&Array.isArray(r.leads))?r.leads:funSeed(); }catch(e){ funLeads=funSeed(); } }
+function funSave(){ try{ localStorage.setItem('greenfish-funil',JSON.stringify({leads:funLeads})); }catch(e){} }
+function funSel(i,k,val,opts){ return '<select class="fun-f" data-i="'+i+'" data-k="'+k+'" style="flex:1;min-width:88px;border:1.5px solid var(--line);border-radius:8px;padding:5px 6px;font-size:12px">'+opts.map(function(o){return '<option'+(o===val?' selected':'')+'>'+esc(o)+'</option>';}).join('')+'</select>'; }
+function funSelE(i,val){ return '<select class="fun-et" data-i="'+i+'" style="flex:1;min-width:110px;border:1.5px solid #0ea371;border-radius:8px;padding:5px 6px;font-size:12px;font-weight:700;color:#0e7a55">'+FUN_ETAPAS.map(function(e){return '<option'+(e[0]===val?' selected':'')+'>'+esc(e[0])+'</option>';}).join('')+'</select>'; }
 function painelFunil(){
-  const props=painelPontos().length;
-  const abertas=grupos.filter(g=>(g.status||'aberto')==='aberto').length;
-  const participacoes=parts.length;
-  const pagos=parts.filter(p=>p.pago).length + painelPedidos.filter(p=>p.pago).length;
-  const rows=[['Pontos no mapa',props],['Compras abertas',abertas],['Participações',participacoes],['Pagamentos confirmados',pagos]];
-  const max=Math.max(1,rows[0][1],rows[1][1],rows[2][1],rows[3][1]);
-  el('painel-funil').innerHTML='<p style="font-size:12.5px;color:#49635d;margin:2px 0 10px">Resumo do seu mercado agora (dados reais do app).</p>'+rows.map(r=>'<div class="funrow"><span class="lb">'+r[0]+'</span><span class="bar"><span style="width:'+Math.round(r[1]/max*100)+'%"></span></span><span class="vl">'+r[1]+'</span></div>').join('');
+  funLoad();
+  var counts={}; FUN_ETAPAS.forEach(function(e){counts[e[0]]=0;});
+  funLeads.forEach(function(l){ if(counts[l.etapa]==null)counts[l.etapa]=0; counts[l.etapa]++; });
+  var topo=Math.max(1,counts[FUN_ETAPAS[0][0]]||0);
+  var funnel='<div style="margin:2px 0 10px">'+FUN_ETAPAS.map(function(e){ var n=counts[e[0]]||0; var pct=Math.round(n/topo*100); return '<div class="funrow"><span class="lb" style="font-size:11.5px">'+e[0]+'</span><span class="bar"><span style="width:'+Math.min(100,pct)+'%;background:'+e[1]+'"></span></span><span class="vl">'+n+'</span></div>'; }).join('')+'</div>';
+  var tools='<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px"><button id="fun-add" style="border:0;border-radius:9px;padding:8px 12px;font-weight:800;font-size:12.5px;color:#fff;background:#0ea371;cursor:pointer">➕ Novo lead</button><button id="fun-import" style="border:1px solid #cbd5d1;border-radius:9px;padding:8px 12px;font-weight:700;font-size:12.5px;color:#15514a;background:#fff;cursor:pointer">📥 Puxar propriedades</button></div>';
+  var cards=funLeads.map(function(l,i){
+    return '<div style="border:1px solid #eceeee;border-radius:11px;padding:8px 10px;margin:0 0 7px;background:#fff">'
+      +'<div style="display:flex;gap:6px;align-items:center;margin:0 0 5px"><input class="fun-f" data-i="'+i+'" data-k="nome" value="'+esc(l.nome||'')+'" placeholder="Nome do lead" style="flex:1;border:0;border-bottom:1px solid #eee;font-weight:700;font-size:13px;padding:2px 0;color:#15514a"><button class="fun-del" data-i="'+i+'" style="border:0;background:none;color:#cbd5d1;font-size:15px;cursor:pointer;padding:0 2px">✕</button></div>'
+      +'<input class="fun-f" data-i="'+i+'" data-k="mun" value="'+esc(l.mun||'')+'" placeholder="Município" style="width:100%;border:0;border-bottom:1px solid #f1f1f1;font-size:12px;padding:2px 0;color:#56756f;margin:0 0 6px;box-sizing:border-box">'
+      +'<div style="display:flex;gap:5px;flex-wrap:wrap">'+funSel(i,'tipo',l.tipo,FUN_TIPOS)+funSel(i,'prio',l.prio,FUN_PRIOS)+funSelE(i,l.etapa)+'</div></div>';
+  }).join('');
+  var props=painelPontos().length, abertas=grupos.filter(function(g){return (g.status||'aberto')==='aberto';}).length, participacoes=parts.length, pagos=parts.filter(function(p){return p.pago;}).length + painelPedidos.filter(function(p){return p.pago;}).length;
+  var rows=[['Pontos no mapa',props],['Compras abertas',abertas],['Participações',participacoes],['Pagamentos',pagos]];
+  var mx=Math.max(1,props,abertas,participacoes,pagos);
+  var real='<details style="margin-top:12px"><summary style="font-size:12px;color:#6b857f;cursor:pointer;font-weight:600">📲 No app agora (dados reais)</summary><div style="margin-top:8px">'+rows.map(function(r){return '<div class="funrow"><span class="lb">'+r[0]+'</span><span class="bar"><span style="width:'+Math.round(r[1]/mx*100)+'%"></span></span><span class="vl">'+r[1]+'</span></div>';}).join('')+'</div></details>';
+  el('painel-funil').innerHTML='<p style="font-size:12.5px;color:#49635d;margin:2px 0 8px"><b>Funil de vendas</b> — mova cada lead pela etapa; o funil conta sozinho. Salvo neste aparelho.</p>'+funnel+tools+cards+real;
+  wireFun();
 }
-let propMap=null, propLayer=null;
+function wireFun(){
+  var add=el('fun-add'); if(add)add.onclick=function(){ funLeads.unshift({nome:'',mun:'',tipo:'Propriedade',prio:'Média',etapa:'Prospecção'}); funSave(); painelFunil(); };
+  var imp=el('fun-import'); if(imp)imp.onclick=function(){ var ps=lerProspRural(); var seen={}; funLeads.forEach(function(l){seen[(l.nome||'')+'|'+(l.mun||'')]=1;}); var add=0; for(var j=0;j<ps.length && add<30;j++){ var p=ps[j], key=(p.nome||'')+'|'+(p.mun||''); if(!seen[key]){ funLeads.push({nome:p.nome||'(sem nome)',mun:p.mun||'',tipo:'Propriedade',prio:'Média',etapa:'Prospecção'}); seen[key]=1; add++; } } funSave(); toast(add?('Adicionei '+add+' ao funil'+(ps.length>30?' (as 30 primeiras)':'')):'Nada novo pra adicionar'); painelFunil(); };
+  document.querySelectorAll('#painel-funil .fun-del').forEach(function(x){ x.onclick=function(){ var i=+this.getAttribute('data-i'); funLeads.splice(i,1); funSave(); painelFunil(); }; });
+  document.querySelectorAll('#painel-funil .fun-f').forEach(function(x){ x.onchange=function(){ var i=+this.getAttribute('data-i'), k=this.getAttribute('data-k'); if(funLeads[i]){ funLeads[i][k]=this.value; funSave(); } }; });
+  document.querySelectorAll('#painel-funil .fun-et').forEach(function(x){ x.onchange=function(){ var i=+this.getAttribute('data-i'); if(funLeads[i]){ funLeads[i].etapa=this.value; funSave(); painelFunil(); } }; });
+}
 function lerProspRural(){ try{ const R=JSON.parse(localStorage.getItem('greenfish-rural')||'null'); if(!R||!Array.isArray(R.itens)) return []; return R.itens.map(x=>{ const la=+x.lat, lo=+(x.lon!=null?x.lon:x.lng); if(!isFinite(la)||!isFinite(lo)) return null; return {nome:x.nome||x.razao||x.nomeReg||'(sem nome)', lat:la, lng:lo, mun:x.mun||'', atv:(typeof x.atv==='string'?x.atv:'')||x.cnae||'', fonte:x.fonte||'', end:x.end||'', tel:x.tel||x.wa||''}; }).filter(Boolean); }catch(e){ return []; } }
 function propStatus(t){ const x=el('propstatus'); if(x) x.textContent=t||''; }
 async function prospectarProps(){
