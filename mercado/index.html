@@ -266,6 +266,7 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
     <div class="pedfoot">
       <div class="pedresumo" id="pedresumo">Nenhum item ainda.</div>
       <button class="pedenviar" id="pedenviar" disabled>Enviar pedido pelo WhatsApp</button>
+      <button class="pedenviar" id="pedpagar" disabled style="display:none;margin-top:8px;background:linear-gradient(135deg,#0ea371,#0891b2)">💳 Pagar pelo Cakto</button>
       <button class="pedlimpar" id="pedlimpar">Limpar / Fechar</button>
     </div>
   </div>
@@ -572,6 +573,11 @@ function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;',
 
 // ---------- planilha de pedido (comanda) ----------
 const WHATS_DONO='5598984981664'; // WhatsApp do AuFish (ajuste se precisar)
+/* Link de pagamento Cakto para pedidos avulsos (comanda pessoal).
+   Deixe em branco para esconder o botao, ou cole o link do seu produto Cakto.
+   Pode tambem definir em config.js como RAS_CONFIG.pedidoCakto. */
+const PEDIDO_CAKTO='';
+function pedCaktoLink(){ try{ return (window.RAS_CONFIG&&RAS_CONFIG.pedidoCakto)||PEDIDO_CAKTO||''; }catch(e){ return PEDIDO_CAKTO||''; } }
 const PED_CATS=[
   ['racao','Ração',['Ração alevino 45% (saco 25kg)','Ração 40% inicial (saco 25kg)','Ração 36% crescimento (saco 25kg)','Ração 32% engorda (saco 25kg)','Ração 28% terminação (saco 25kg)']],
   ['corretivo','Corretivos',['Calcário calcítico (tonelada)','Calcário dolomítico (tonelada)','Cal virgem (saco 20kg)','Cal hidratada (saco 20kg)','Gesso agrícola (tonelada)']],
@@ -583,11 +589,13 @@ const PED_CATS=[
 ];
 let pedCat=PED_CATS[0][0];
 const pedido={}; // item -> quantidade
+let pedToken=null, pedSalvo=false;
 function pedTotal(){ let n=0; for(const k in pedido){ if(pedido[k]>0) n++; } return n; }
 function pedAtualiza(){
   const n=pedTotal();
   el('pedresumo').innerHTML = n? ('🧺 <b>'+n+'</b> '+(n===1?'item':'itens')+' no pedido') : 'Nenhum item ainda.';
   el('pedenviar').disabled = n===0;
+  const pp=el('pedpagar'); if(pp){ const temLink=!!pedCaktoLink(); pp.style.display=temLink?'block':'none'; pp.disabled=(n===0)||!temLink; }
 }
 function pedRender(){
   el('pedcats').innerHTML=PED_CATS.map(([id,lb])=>`<button class="chip ${id===pedCat?'on':'off'}" data-pc="${id}">${esc(lb)}</button>`).join('');
@@ -612,7 +620,7 @@ function pedRender(){
   });
   pedAtualiza();
 }
-if(el('pedbtn')) el('pedbtn').onclick=()=>{ el('pedov').classList.add('on'); pedRender(); };
+if(el('pedbtn')) el('pedbtn').onclick=()=>{ pedToken=null; pedSalvo=false; el('pedov').classList.add('on'); pedRender(); pedAtualiza(); };
 if(el('pedauto')) el('pedauto').onclick=()=>{
   let d=null;
   try{ if(window.parent && window.parent!==window && typeof window.parent.mercadoInsumos==='function') d=window.parent.mercadoInsumos(); }catch(e){}
@@ -623,20 +631,35 @@ if(el('pedauto')) el('pedauto').onclick=()=>{
   pedRender();
   toast(n? ('Preenchi '+n+' item(ns) com o cálculo do app 🐟') : 'Nada calculado ainda.');
 };
-el('pedlimpar').onclick=()=>{ for(const k in pedido) delete pedido[k]; el('pedov').classList.remove('on'); };
+el('pedlimpar').onclick=()=>{ for(const k in pedido) delete pedido[k]; pedToken=null; pedSalvo=false; el('pedov').classList.remove('on'); };
 el('pedov').onclick=(e)=>{ if(e.target===el('pedov')) el('pedov').classList.remove('on'); };
-el('pedenviar').onclick=()=>{
+function pedMontaItens(){ const o={}; for(const k in pedido){ if(pedido[k]>0) o[k]=pedido[k]; } return o; }
+async function pedSalvar(){
+  if(pedSalvo) return pedToken;
+  const itensObj=pedMontaItens(); if(!Object.keys(itensObj).length) return null;
+  if(!pedToken) pedToken=((self.crypto&&crypto.randomUUID)?crypto.randomUUID():(''+Date.now()+Math.random())).replace(/[^a-z0-9]/gi,'').slice(0,24);
+  try{ if(sb&&user){ const row={itens:itensObj,status:'aberto',pago:false,pagamento_ref:pedToken}; if(myLoc){row.lat=myLoc.lat;row.lng=myLoc.lng;} await sb.from('mercado_pedidos').insert(row); pedSalvo=true; } }catch(e){}
+  return pedToken;
+}
+el('pedenviar').onclick=async ()=>{
   const linhas=[];
   PED_CATS.forEach(([id,lb,itens])=>{
     const doCat=itens.filter(it=>pedido[it]>0);
     if(doCat.length){ linhas.push('*'+lb+'*'); doCat.forEach(it=>linhas.push('• '+it+': '+pedido[it])); linhas.push(''); }
   });
   if(!linhas.length){ toast('Coloque a quantidade de pelo menos um item.'); return; }
-  const itensObj={}; for(const k in pedido){ if(pedido[k]>0) itensObj[k]=pedido[k]; }
-  try{ if(sb&&user){ const row={itens:itensObj,status:'aberto',pago:false}; if(myLoc){row.lat=myLoc.lat;row.lng=myLoc.lng;} sb.from('mercado_pedidos').insert(row).then(()=>{}); } }catch(e){}
+  await pedSalvar();
   let msg='Olá! Quero fazer um pedido pelo AuFish 🐟:\n\n'+linhas.join('\n').trim();
   if(myLoc) msg+='\n\n📍 Minha região: https://maps.google.com/?q='+myLoc.lat+','+myLoc.lng;
+  if(pedCaktoLink()) msg+='\n\n💳 Vou pagar pelo Cakto pelo próprio app.';
   window.open('https://wa.me/'+WHATS_DONO+'?text='+encodeURIComponent(msg),'_blank');
+};
+if(el('pedpagar')) el('pedpagar').onclick=async ()=>{
+  const link=pedCaktoLink(); if(!link){ toast('Pagamento pelo Cakto não configurado.'); return; }
+  if(!pedTotal()){ toast('Coloque a quantidade de pelo menos um item.'); return; }
+  const tok=await pedSalvar(); if(!tok){ toast('Entre na sua conta para pagar pelo app.'); return; }
+  const sep=link.indexOf('?')>=0?'&':'?'; window.open(link+sep+'callback='+encodeURIComponent(tok),'_blank');
+  toast('Abrindo o pagamento… quando o Cakto confirmar, seu pedido fica pago sozinho. ✅');
 };
 
 
