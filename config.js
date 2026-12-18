@@ -12,5 +12,5 @@ window.RAS_CONFIG = {
   /* Link de pagamento Cakto para PEDIDOS AVULSOS (comanda pessoal, aba Mercado).
      Cole aqui o link do seu produto Cakto para o botao "Pagar pelo Cakto" aparecer.
      Deixe em branco ("") para esconder o botao. */
-  pedidoCakto: ""
+  pedidoCakto: "https://pay.cakto.com.br/gvod3ev_1493977"
 };
