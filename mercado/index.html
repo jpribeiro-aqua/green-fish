@@ -92,6 +92,9 @@ label{display:block;font-weight:600;font-size:13px;margin:12px 0 4px}
 input,select{width:100%;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;font-size:15px;font-family:var(--b);background:#fff;color:var(--fg)}
 input:focus,select:focus{outline:none;border-color:var(--brand)}
 .two{display:flex;gap:10px}.two>div{flex:1}
+.diaschips{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.diaschips button{border:none;border-radius:999px;padding:9px 14px;font-family:var(--h);font-weight:800;font-size:13px;cursor:pointer;background:#dfeae6;color:#3a5f58}
+.diaschips button.on{background:var(--brand);color:#fff}
 .locbtn{width:100%;margin-top:12px;border:1.5px solid var(--brand);background:#eafaf2;color:#1f6b5c;border-radius:10px;padding:11px;font-family:var(--h);font-weight:800;font-size:13.5px;cursor:pointer}
 .locbtn.set{background:#1f6b5c;color:#fff;border-color:#1f6b5c}
 .actions{display:flex;gap:10px;margin-top:18px}
@@ -187,8 +190,8 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
       <div><label>Cidade</label><input id="f_mun" placeholder="Sua cidade"></div>
       <div><label>UF</label><input id="f_uf" maxlength="2" placeholder="RN"></div>
     </div>
-    <label>Fecha em (data)</label>
-    <input id="f_prazo" type="date">
+    <label>Fecha em quantos dias?</label>
+    <div class="diaschips" id="f_dias"></div>
     <button class="locbtn" id="f_locbtn">📌 Marcar o local desta compra no mapa</button>
     <div class="actions">
       <button class="bcancel" id="cancelar">Cancelar</button>
@@ -232,7 +235,7 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script type="module">
 let sb=null, user=null, grupos=[], parts=[], catAtiva='todas';
-let myLoc=null, map=null, layer=null, formLoc=null;
+let myLoc=null, map=null, layer=null, formLoc=null, fPrazoDias=7;
 const RAIO_ROTA=70; // km: "na sua rota"
 const el=id=>document.getElementById(id);
 const toast=(m)=>{const t=el('toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),2600);};
@@ -448,7 +451,12 @@ async function fecharCompra(id,btn){
 }
 
 // ---------- criar grupo ----------
-el('fab').onclick=()=>el('ov').classList.add('on');
+function renderDias(){
+  const ops=[3,5,7,10,15,30];
+  el('f_dias').innerHTML=ops.map(d=>`<button type="button" data-d="${d}" class="${d===fPrazoDias?'on':''}">${d} dias</button>`).join('');
+  el('f_dias').querySelectorAll('button').forEach(b=>b.onclick=()=>{ fPrazoDias=+b.dataset.d; renderDias(); });
+}
+el('fab').onclick=()=>{ el('ov').classList.add('on'); renderDias(); };
 el('cancelar').onclick=()=>el('ov').classList.remove('on');
 el('ov').onclick=(e)=>{ if(e.target===el('ov')) el('ov').classList.remove('on'); };
 el('f_locbtn').onclick=()=>abrirPicker(formLoc||myLoc,'Local desta compra',loc=>{ formLoc=loc; el('f_locbtn').textContent='📌 Local marcado ✓'; el('f_locbtn').classList.add('set'); });
@@ -460,7 +468,7 @@ el('salvar').onclick=async()=>{
     preco_cheio:num(el('f_cheio').value), preco_grupo:num(el('f_grupo').value),
     unidade:el('f_unid').value.trim()||null, meta:parseInt(el('f_meta').value)||5,
     municipio:el('f_mun').value.trim()||null, uf:(el('f_uf').value.trim()||null)&&el('f_uf').value.trim().toUpperCase(),
-    prazo:el('f_prazo').value?new Date(el('f_prazo').value+'T23:59:59').toISOString():null,
+    prazo:new Date(Date.now()+ (fPrazoDias||7)*864e5).toISOString(),
     status:'aberto'
   };
   const loc=formLoc||myLoc;
@@ -471,7 +479,7 @@ el('salvar').onclick=async()=>{
   if(error){ toast('Erro: '+error.message); return; }
   if(data){ const r={grupo_id:data.id,quantidade:1}; if(loc){r.lat=loc.lat;r.lng=loc.lng;} await sb.from('mercado_participantes').insert(r); }
   el('ov').classList.remove('on');
-  ['f_titulo','f_cheio','f_grupo','f_unid','f_mun','f_uf','f_prazo'].forEach(i=>el(i).value='');
+  ['f_titulo','f_cheio','f_grupo','f_unid','f_mun','f_uf'].forEach(i=>el(i).value=''); fPrazoDias=7;
   formLoc=null; el('f_locbtn').textContent='📍 Usar minha localização (marca no mapa)'; el('f_locbtn').classList.remove('set');
   toast('Compra aberta! Agora é chamar a galera. 🎉');
   await carregar();
