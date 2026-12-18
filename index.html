@@ -27,7 +27,7 @@
 (()=>{const vistos=new Set();let box=null;function mostra(msg){msg=String(msg||"erro desconhecido").slice(0,600);if(vistos.has(msg)||vistos.size>8)return;vistos.add(msg);
   if(!box){box=document.createElement("div");box.id="gf-err";box.setAttribute("role","alert");document.body.appendChild(box)}
   const it=document.createElement("div");it.className="gf-err-it";it.innerHTML='<b>⚠️ Erro no app</b><code></code><span><button type="button" data-c>📋 Copiar</button><button type="button" data-x aria-label="Fechar">✕</button></span>';
-  it.querySelector("code").textContent=msg;const ver="ras-v450";
+  it.querySelector("code").textContent=msg;const ver="ras-v451";
   it.querySelector("[data-c]").onclick=e=>{const t="AuFish "+ver+" · aba "+(location.hash||"")+" · "+navigator.userAgent.slice(0,80)+"\n"+msg;const b=e.target,ok=()=>{b.textContent="✓ Copiado"},alt=()=>{try{const a=document.createElement("textarea");a.value=t;a.style.cssText="position:fixed;left:-9999px";document.body.appendChild(a);a.select();const r=document.execCommand("copy");a.remove();if(r)ok();else b.textContent="Selecione e copie o texto"}catch(_){b.textContent="Selecione e copie o texto"}};
   try{const p=navigator.clipboard&&navigator.clipboard.writeText(t);if(p&&p.then)p.then(ok,alt);else alt()}catch(_){alt()}};
   it.querySelector("[data-x]").onclick=()=>it.remove();box.appendChild(it)}
@@ -11720,7 +11720,7 @@ if(hospedado){
       if(document.querySelector("input:focus,textarea:focus,select:focus"))avisoVersao(null);else location.reload()});
     window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{
       const up=()=>r.update().catch(()=>{});setInterval(up,15*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){up();confereVersao()}})}).catch(()=>{}));}
-  const APP_VERSAO="ras-v450";
+  const APP_VERSAO="ras-v451";
   function avisoVersao(nova){let b=document.getElementById("ver-aviso");if(!b){b=document.createElement("div");b.id="ver-aviso";b.className="ver-aviso";document.body.appendChild(b)}
     b.innerHTML=`<span>Há uma versão nova do app${nova?" ("+nova+")":""}.</span><button type="button" class="btn solid" id="ver-ok">Atualizar agora</button>`;
     b.querySelector("#ver-ok").addEventListener("click",()=>{b.querySelector("#ver-ok").textContent="Atualizando…";forcaAtualizar()})}
@@ -20181,22 +20181,26 @@ function calcula(){const D=padroes(),{sp,S,w0,rit}=D,mort=(P(C.mort)>=0?P(C.mort
   const dmDe=(i,w)=>{const o=P((C.dm||{})[i]);return o>0?o:+(dmBase(sp,sis)*fFase(sp,w)).toFixed(1)};
   if(!(dmBase(sp,sis)>0))return {erro:`${SIS[sis]} não é indicado para ${S.name.toLowerCase()} neste planejamento.`};
   /* fase 1: o tanque de povoamento enche (biomassa máxima) no dia escolhido → quantos peixes ele comporta */
+  /* v280: quando "Seguindo a Calculadora", usa a QUANTIDADE exata de tanques de cada volume do projeto (gfLerProjeto), nao recalcula */
+  const qCalc=(function(){if(C.segueCalc===false)return null;const g=T(()=>window.gfLerProjeto&&window.gfLerProjeto(),null);if(!g||!g.length)return null;const m={};g.forEach(x=>{const v=+(+x.v).toFixed(2),q=Math.round(+x.q)||0;if(v>0&&q>0)m[v]=(m[v]||0)+q});return Object.keys(m).length?m:null})();
+  const qForVol=v=>{if(!qCalc)return null;const key=+(+v).toFixed(2);if(qCalc[key]>0)return qCalc[key];let best=null,bd=1e9;for(const k in qCalc){const d=Math.abs(+k-v);if(d<bd){bd=d;best=+k}}return (best!=null&&bd<=Math.max(1,v*0.02)&&qCalc[best]>0)?qCalc[best]:null};
+  const count1=qForVol(V1)||1,capN=V1*count1;
   let t1,w1,N0,N1,dm1;
-  if(C.modo==="n"&&P(C.n0)>0){N0=Math.round(P(C.n0));t1=null;for(let d=1;d<=400;d++){const w=wAt(S,d0+d*rit),dm=dmDe(0,w);if(N0*sv(d)*w/1000>=dm*V1){t1=d;break}}
+  if(C.modo==="n"&&P(C.n0)>0){N0=Math.round(P(C.n0));t1=null;for(let d=1;d<=400;d++){const w=wAt(S,d0+d*rit),dm=dmDe(0,w);if(N0*sv(d)*w/1000>=dm*capN){t1=d;break}}
     if(t1==null)return {erro:"Com essa quantidade de alevinos o tanque 1 não chega à biomassa máxima em 400 dias: aumente a quantidade ou diminua o volume."};
     w1=wAt(S,d0+t1*rit);dm1=dmDe(0,w1);N1=Math.round(N0*sv(t1))}
-  else{t1=P(C.dias)>0?Math.round(P(C.dias)):D.dias;w1=wAt(S,d0+t1*rit);dm1=dmDe(0,w1);N1=Math.floor(dm1*V1*1000/w1);N0=Math.ceil(N1/sv(t1))}
+  else{t1=P(C.dias)>0?Math.round(P(C.dias)):D.dias;w1=wAt(S,d0+t1*rit);dm1=dmDe(0,w1);N1=Math.floor(dm1*capN*1000/w1);N0=Math.ceil(N1/sv(t1))}
   if(w1>=S.alvo)return {erro:`Em ${t1} dias o lote já passa do peso de despesca (${F(S.alvo)} g): diminua os dias no tanque 1.`};
   const tqInfo=(inv,Ni,Nf,wf)=>{const Vu=inv.reduce((a,[v,n])=>a+v*n,0);return {Vu,tq:inv.filter(x=>x[1]>0).map(([v,n,nv])=>({v,n,nv:nv||0,pi:Ni/Vu*v,pf:Nf/Vu*v,kg:Nf/Vu*v*wf/1000}))}};
-  const F1={i:0,nome:"Tanque de povoamento",fase:nomeFase(sp,w0),wi:w0,wf:w1,dias:t1,de:ini,ate:ini+t1*DAY,Ni:N0,Nf:N1,dm:dm1,Bf:N1*w1/1000,V:V1,vt:V1,novos:1,reuso:0,denI:N0*w0/1000/V1,...tqInfo([[V1,1,1]],N0,N1,w1)};
+  const F1={i:0,nome:"Tanque de povoamento",fase:nomeFase(sp,w0),wi:w0,wf:w1,dias:t1,de:ini,ate:ini+t1*DAY,Ni:N0,Nf:N1,dm:dm1,Bf:N1*w1/1000,V:V1,vt:V1,novos:count1,reuso:0,denI:N0*w0/1000/capN,...tqInfo([[V1,count1,count1]],N0,N1,w1)};
   /* fases seguintes: todos os peixes são redistribuídos nos tanques da fase (os já existentes, inclusive o tanque 1, + tanques novos do volume da fase),
      em número suficiente para a biomassa do FIM da fase não passar da DM de cada tanque */
   let lim;if(autoFases){const K=Vs.length,al=S.alvo,lg=Math.log(Math.max(al,w1*1.01)/w1);lim=[];for(let j=1;j<K;j++)lim.push(j===K-1?al:+(w1*Math.exp(lg*j/(K-1))).toFixed(1));lim=[...new Set(lim.filter(x=>x>w1*1.03&&x<=al))].sort((a,b)=>a-b);if(!lim.length||lim[lim.length-1]<al*0.98)lim.push(al)}else{lim=Array.isArray(C.fases)&&C.fases.length?C.fases.map(P).filter(x=>x>0):D.lim;lim=[...new Set(lim.filter(x=>x>w1*1.3))].sort((a,b)=>a-b);if(!lim.length||lim[lim.length-1]<S.alvo*0.98)lim.push(S.alvo)}
-  const R=[F1];let wa=w1,Na=N1,ta=F1.ate;const inv=[[V1,1]];let volConstr=V1;
+  const R=[F1];let wa=w1,Na=N1,ta=F1.ate;const inv=[[V1,count1]];let volConstr=V1*count1;
   lim.forEach((wf,k)=>{const i=k+1,dd=Math.max(1,Math.round((dayOf(S,wf)-dayOf(S,wa))/rit)),Nf=Math.round(Na*sv(dd)),Bf=Nf*wf/1000,dm=dmDe(i,wf),V=Bf/dm,vt=tamFase(i,V,k===lim.length-1);
-    const lotes=C.esc?Math.max(1,Math.ceil(dd/t1)):1;let novos,reuso=0,usa;
-    if(C.esc){novos=Math.ceil(V/vt-1e-9)*lotes;usa=[[vt,Math.ceil(V/vt-1e-9),0]];volConstr+=novos*vt}
-    else{const nT=Math.ceil(V/vt-1e-9),ix=inv.findIndex(x=>x[0]===vt),tem=C.reuso&&ix>=0?inv[ix][1]:0;novos=Math.max(0,nT-tem);reuso=Math.min(tem,nT)*vt;
+    const lotes=C.esc?Math.max(1,Math.ceil(dd/t1)):1;let novos,reuso=0,usa;const nFix=qForVol(vt),baseN=nFix!=null?nFix:Math.ceil(V/vt-1e-9);
+    if(C.esc){novos=baseN*lotes;usa=[[vt,baseN,0]];volConstr+=novos*vt}
+    else{const nT=baseN,ix=inv.findIndex(x=>x[0]===vt),tem=C.reuso&&ix>=0?inv[ix][1]:0;novos=Math.max(0,nT-tem);reuso=Math.min(tem,nT)*vt;
       if(ix>=0)inv[ix][1]+=novos;else inv.push([vt,novos]);volConstr+=novos*vt;usa=[[vt,nT,novos]]}
 
     const ti=tqInfo(usa,Na,Nf,wf);
@@ -20360,7 +20364,7 @@ function html(){const D=padroes(),CAM=isCam(D.sp)&&C.camViv!==false,SEL=!CAM&&C.
     ${inp("ini","Povoamento",C.ini,"","date")}${inp("mort","Mortalidade",C.mort!==""?C.mort:CAM?"6":F(T(()=>bioParams().mort*100,1.5),1),"% ao mês")}
     ${SEL||CAM?"":`<label class="opts"><input type="checkbox" data-cs="esc"${C.esc?" checked":""}> Produção escalonada: povoar o tanque 1 de novo a cada ${X&&X.t1?F(X.t1)+" dias":"ciclo do berçário"} (cada fase com tanques próprios)</label>
     ${C.esc?"":`<label class="opts"><input type="checkbox" data-cs="reuso"${C.reuso?" checked":""}> Reaproveitar tanques do mesmo volume já construídos (quando a lista repete um volume)</label>`}`}
-    <p class="hint">O 1º volume é o do tanque 1; cada fase seguinte usa o volume seguinte da lista (a última fase repete o último). Os tanques só têm os volumes da lista e nenhum passa do maior deles (${F(Math.max(...listaV().concat([0])))} m³): quando a fase precisa de mais espaço, o app aumenta o <b>número</b> de tanques. Crescimento pela curva da espécie com o ritmo da aba (${F(D.rit*100)} %); a densidade máxima parte da DM do sistema${C.sis==="ras"&&dmCalc(sp)?" (a da Calculadora)":" (referência)"} e sobe de 50 % no alevino até 100 % a partir de ${sp==="camarao"?"5":"150"} g — edite na tabela.</p></div>`;
+    <p class="hint">O 1º volume é o do tanque 1; cada fase seguinte usa o volume seguinte da lista (a última fase repete o último). Os tanques só têm os volumes da lista e nenhum passa do maior deles (${F(Math.max(...listaV().concat([0])))} m³): ${C.segueCalc!==false?'a <b>quantidade</b> de tanques de cada volume vem do seu projeto na Calculadora (não é recalculada)':'quando a fase precisa de mais espaço, o app aumenta o <b>número</b> de tanques'}. Crescimento pela curva da espécie com o ritmo da aba (${F(D.rit*100)} %); a densidade máxima parte da DM do sistema${C.sis==="ras"&&dmCalc(sp)?" (a da Calculadora)":" (referência)"} e sobe de 50 % no alevino até 100 % a partir de ${sp==="camarao"?"5":"150"} g — edite na tabela.</p></div>`;
   if(CAM)return ctl+htmlCam(X);
   if(SEL)return ctl+htmlSel(X);
   if(X.erro)return ctl+`<div class="body"><p class="hint" style="color:#b91c1c">⚠️ ${E(X.erro)}</p></div>`;
