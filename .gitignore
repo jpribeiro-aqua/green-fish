@@ -3,3 +3,5 @@ pedidos/
 node_modules/
 package-lock.json
 .stale-*
+
+supabase/functions/_descartar-*
