@@ -677,7 +677,13 @@ function pagMapa(){
   if(bounds.length>1) pagMap.fitBounds(bounds,{padding:[28,28],maxZoom:12}); else if(bounds.length===1) pagMap.setView(bounds[0],11);
   setTimeout(()=>{ try{ pagMap.invalidateSize(); }catch(e){} },150);
 }
-function pagarGrupo(gid){ const g=grpById(gid); if(!g){ toast('Compra não encontrada.'); return; } if(g.cakto_link){ window.open(g.cakto_link,'_blank'); return; } if(g.pix_chave){ try{ navigator.clipboard.writeText(g.pix_chave); toast('Chave Pix copiada: '+g.pix_chave+' 📋'); }catch(e){ toast('Pague no Pix: '+g.pix_chave); } return; } toast('O organizador ainda não cadastrou Pix nem link de pagamento nesta compra.'); }
+async function pagarGrupo(gid){ const g=grpById(gid); if(!g){ toast('Compra não encontrada.'); return; }
+  if(g.cakto_link){ const tok=((self.crypto&&crypto.randomUUID)?crypto.randomUUID():(''+Date.now()+Math.random())).replace(/[^a-z0-9]/gi,'').slice(0,24);
+    try{ await sb.from('mercado_participantes').update({pagamento_ref:tok}).eq('grupo_id',gid).eq('user_id',user.id); }catch(e){}
+    const sep=g.cakto_link.indexOf('?')>=0?'&':'?'; window.open(g.cakto_link+sep+'callback='+encodeURIComponent(tok),'_blank');
+    toast('Abrindo o pagamento… quando o Cakto confirmar, fica verde sozinho. ✅'); return; }
+  if(g.pix_chave){ try{ navigator.clipboard.writeText(g.pix_chave); toast('Chave Pix copiada: '+g.pix_chave+' 📋'); }catch(e){ toast('Pague no Pix: '+g.pix_chave); } return; }
+  toast('O organizador ainda não cadastrou Pix nem link de pagamento nesta compra.'); }
 async function setPartPago(gid,uid,v){ try{ await sb.from('mercado_participantes').update({pago:v,pago_em:v?new Date().toISOString():null}).eq('grupo_id',gid).eq('user_id',uid); }catch(e){ toast('Não consegui atualizar: '+(e.message||e)); } await carregarPag(); pagRender(); pagMapa(); }
 async function setPedidoPago(id,v){ try{ await sb.from('mercado_pedidos').update({pago:v,pago_em:v?new Date().toISOString():null}).eq('id',id); }catch(e){ toast('Não consegui atualizar: '+(e.message||e)); } await carregarPag(); pagRender(); pagMapa(); }
 function pagRender(){
