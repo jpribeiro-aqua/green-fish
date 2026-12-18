@@ -949,10 +949,10 @@ async function prospectarProps(){
     const R=Math.round(raio*1000);
     const partes=['nwr["landuse"="aquaculture"]','nwr["aquaculture"]','nwr["shop"="agrarian"]','nwr["shop"="farm"]','nwr["shop"="pet"]','nwr["landuse"="farmyard"]','nwr["place"="farm"]'];
     const q='[out:json][timeout:25];('+partes.map(p=>p+'(around:'+R+','+lat+','+lng+');').join('')+');out center tags 300;';
-    const eps=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.openstreetmap.ru/api/interpreter'];
+    const eps=['https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass.openstreetmap.ru/api/interpreter','https://overpass-api.de/api/interpreter'];
     let data=null,lastErr='';
-    for(const ep of eps){ try{ const r=await fetch(ep,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)}); if(!r.ok){ lastErr='HTTP '+r.status; continue; } data=await r.json(); break; }catch(e){ lastErr=(e&&e.message)||String(e); } }
-    if(!data){ propStatus('O OpenStreetMap est\u00e1 ocupado agora. Tente de novo em instantes.'); btn.disabled=false; return; }
+    for(let pass=0; pass<2 && !data; pass++){ if(pass>0){ propStatus('Servidores do OSM ocupados \u2014 tentando de novo\u2026'); await new Promise(function(res){setTimeout(res,1500);}); } for(const ep of eps){ try{ const r=await fetch(ep,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)}); if(!r.ok){ lastErr='HTTP '+r.status; continue; } const j=await r.json(); if(j&&j.remark){ lastErr='remark'; continue; } if(j){ data=j; break; } }catch(e){ lastErr=(e&&e.message)||String(e); } } }
+    if(!data){ propStatus('Os servidores do OpenStreetMap est\u00e3o ocupados agora. Espere alguns segundos e toque em Prospectar de novo.'); btn.disabled=false; return; }
     const els=(data&&data.elements)||[];
     const novos=els.map(e=>{ const t=e.tags||{}; const la=(e.lat!=null)?e.lat:(e.center&&e.center.lat), lo=(e.lon!=null)?e.lon:(e.center&&e.center.lon); if(la==null||lo==null) return null;
       const atv = (t.aquaculture||t.landuse==='aquaculture')?'Aquicultura' : (t.shop==='agrarian'||t.shop==='farm')?'Agropecu\u00e1ria/ra\u00e7\u00e3o' : (t.shop==='pet')?'Pet/insumos' : (t.landuse==='farmyard'||t.place==='farm')?'Fazenda' : (t.shop||t.landuse||t.place||'');
@@ -963,7 +963,7 @@ async function prospectarProps(){
     let add=0; novos.forEach(n=>{ if(n.osm&&vistos.has(n.osm)) return; if(n.osm) vistos.add(n.osm); Rr.itens.push(n); add++; });
     Rr.quando=new Date().toISOString();
     try{ localStorage.setItem('greenfish-rural', JSON.stringify(Rr)); }catch(e){ try{ Rr.itens=Rr.itens.slice(0,1200); localStorage.setItem('greenfish-rural', JSON.stringify(Rr)); }catch(_){} }
-    propStatus(add+' nova(s) de '+novos.length+' encontrada(s) \u00b7 total '+Rr.itens.length+'.');
+    propStatus(novos.length? (add+' nova(s) de '+novos.length+' encontrada(s) \u00b7 total '+Rr.itens.length+'.') : 'Nenhuma propriedade mapeada no OSM nessa \u00e1rea. Tente um raio maior ou outro munic\u00edpio.');
     painelProps();
   }catch(e){ propStatus('N\u00e3o consegui buscar agora (tente de novo em instantes).'); }
   finally{ if(btn) btn.disabled=false; }
