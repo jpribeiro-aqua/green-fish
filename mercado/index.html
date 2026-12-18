@@ -339,6 +339,7 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
       <button type="button" data-pseg="funil">📉 Funil</button>
       <button type="button" data-pseg="polos">🗺️ Polos</button>
       <button type="button" data-pseg="props">🏡 Propriedades</button>
+      <button type="button" data-pseg="rota">🚚 Rota</button>
     </div>
     <div id="painel-clusters"><div id="painelmap"></div><div class="cluslist" id="cluslist"></div></div>
     <div id="painel-funil" style="display:none"></div>
@@ -353,6 +354,12 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
       <div id="propstatus" style="font-size:12px;color:#56756f;margin:0 0 8px"></div>
       <div id="propmap"></div>
       <div class="cluslist" id="proplist"></div>
+    </div>
+    <div id="painel-rota" style="display:none">
+      <p style="font-size:12.5px;color:#49635d;margin:2px 0 8px">Monte a <b>rota da compra</b>: escolha a partida (ex.: fábrica) e a chegada (ex.: sua propriedade), some os produtores que aderem e veja o <b>custo-benefício</b>.</p>
+      <div id="rotactrl"></div>
+      <div id="rotamap" style="height:240px;border-radius:12px;overflow:hidden;margin:10px 0;background:#eef2f1"></div>
+      <div id="rotaresumo"></div>
     </div>
   </div>
 </div>
@@ -871,8 +878,8 @@ const POLOS_BR=[
 function painelPontos(){ const pts=[]; if(myLoc) pts.push({lat:myLoc.lat,lng:myLoc.lng,tipo:'eu'}); grupos.forEach(g=>{ if(g.lat!=null&&g.lng!=null) pts.push({lat:g.lat,lng:g.lng,tipo:'compra'}); }); parts.forEach(p=>{ if(p.lat!=null&&p.lng!=null) pts.push({lat:p.lat,lng:p.lng,tipo:'part'}); }); return pts; }
 function clusterizar(pts,raio){ const cl=[]; pts.forEach(p=>{ let found=null; for(const c of cl){ if(km(c.lat,c.lng,p.lat,p.lng)<=raio){ found=c; break; } } if(found){ found.lat=(found.lat*found.n+p.lat)/(found.n+1); found.lng=(found.lng*found.n+p.lng)/(found.n+1); found.n++; found.pts.push(p); } else cl.push({lat:p.lat,lng:p.lng,n:1,pts:[p]}); }); return cl.sort((a,b)=>b.n-a.n); }
 async function abrirPainel(){ el('painelov').classList.add('on'); if(sb&&user){ try{ const r=await sb.from('mercado_pedidos').select('pago,status'); painelPedidos=r.error?[]:(r.data||[]); }catch(e){ painelPedidos=[]; } } painelTab('clusters'); }
-function painelTab(seg){ painelSeg=seg; const sg=el('painelseg'); if(sg) sg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.pseg===seg)); el('painel-clusters').style.display=seg==='clusters'?'block':'none'; el('painel-funil').style.display=seg==='funil'?'block':'none'; el('painel-polos').style.display=seg==='polos'?'block':'none'; el('painel-props').style.display=seg==='props'?'block':'none'; painelRender(); }
-function painelRender(){ if(painelSeg==='clusters') painelClusters(); else if(painelSeg==='funil') painelFunil(); else if(painelSeg==='props') painelProps(); else painelPolos(); }
+function painelTab(seg){ painelSeg=seg; const sg=el('painelseg'); if(sg) sg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.pseg===seg)); el('painel-clusters').style.display=seg==='clusters'?'block':'none'; el('painel-funil').style.display=seg==='funil'?'block':'none'; el('painel-polos').style.display=seg==='polos'?'block':'none'; el('painel-props').style.display=seg==='props'?'block':'none'; el('painel-rota').style.display=seg==='rota'?'block':'none'; painelRender(); }
+function painelRender(){ if(painelSeg==='clusters') painelClusters(); else if(painelSeg==='funil') painelFunil(); else if(painelSeg==='props') painelProps(); else if(painelSeg==='rota') painelRota(); else painelPolos(); }
 function painelClusters(){
   const pts=painelPontos(), cl=clusterizar(pts,RAIO_ROTA), host=el('painelmap');
   if(!window.L){ if(host) host.style.display='none'; el('cluslist').innerHTML='<div class="pagempty">Mapa indisponível agora.</div>'; return; }
@@ -964,6 +971,50 @@ function painelProps(){
   lst.querySelectorAll('[data-pf]').forEach(function(b){ b.onclick=function(){ propFiltro=this.getAttribute('data-pf'); painelProps(); }; });
   lst.querySelectorAll('[data-conv]').forEach(function(b){ b.onclick=function(){ convidarProp(this.getAttribute('data-nome'),this.getAttribute('data-tel')); }; });
 }
+let rotaMap=null, rotaLayer=null;
+let rotaFab=null, rotaA='fab', rotaB='base', rotaParadas=[];
+let rotaCusto={rkm:4.5,cheio:130,atac:115,sacos:20,pkg:25};
+try{ var _rr=JSON.parse(localStorage.getItem('greenfish-rota')||'{}'); if(_rr.fabrica)rotaFab=_rr.fabrica; if(_rr.custo)Object.assign(rotaCusto,_rr.custo); if(_rr.A)rotaA=_rr.A; if(_rr.B)rotaB=_rr.B; if(Array.isArray(_rr.paradas))rotaParadas=_rr.paradas; }catch(e){}
+function rotaSave(){ try{ localStorage.setItem('greenfish-rota',JSON.stringify({fabrica:rotaFab,custo:rotaCusto,A:rotaA,B:rotaB,paradas:rotaParadas})); }catch(e){} }
+function rotaPontos(){ var ps=lerProspRural(), pts=[]; if(myLoc)pts.push({id:'base',nome:'\uD83D\uDCCD Minha base',lat:myLoc.lat,lng:myLoc.lng,tipo:'base'}); if(rotaFab&&rotaFab.lat!=null)pts.push({id:'fab',nome:'\uD83C\uDFED '+rotaFab.nome,lat:rotaFab.lat,lng:rotaFab.lng,tipo:'fab'}); ps.forEach(function(p,i){ pts.push({id:'p'+i,nome:p.nome,lat:p.lat,lng:p.lng,tipo:'prop'}); }); return pts; }
+function rotaSeq(){ var pts=rotaPontos(), by={}; pts.forEach(function(p){ by[p.id]=p; }); var A=by[rotaA]||by.fab||by.base||pts[0]||null; var B=by[rotaB]||by.base||pts[pts.length-1]||null; var wp=rotaParadas.map(function(id){return by[id];}).filter(Boolean).filter(function(p){ return (!A||p.id!==A.id)&&(!B||p.id!==B.id); }); var seq=[], cur=A, pool=wp.slice(); while(cur&&pool.length){ pool.sort(function(x,y){ return (km(cur.lat,cur.lng,x.lat,x.lng)||0)-(km(cur.lat,cur.lng,y.lat,y.lng)||0); }); var n=pool.shift(); seq.push(n); cur=n; } var full=[]; if(A)full.push(A); seq.forEach(function(p){full.push(p);}); if(B&&(!A||B.id!==A.id))full.push(B); var dist=0; for(var i=1;i<full.length;i++)dist+=km(full[i-1].lat,full[i-1].lng,full[i].lat,full[i].lng)||0; return {A:A,B:B,seq:seq,full:full,dist:dist}; }
+async function rotaAddFab(){ var inp=el('rotafabmun'), mun=inp?inp.value.trim():''; if(!mun){ toast('Digite a cidade da f\u00e1brica'); return; } var st=el('rotafabstatus'); if(st)st.textContent='Localizando\u2026'; try{ var r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q='+encodeURIComponent(mun)); var j=await r.json(); if(!j||!j.length){ if(st)st.textContent='N\u00e3o encontrei esse local.'; return; } rotaFab={nome:mun,lat:parseFloat(j[0].lat),lng:parseFloat(j[0].lon)}; rotaA='fab'; rotaSave(); painelRota(); }catch(e){ if(st)st.textContent='Falha ao localizar.'; } }
+function rotaOpts(sel){ return rotaPontos().map(function(p){ return '<option value="'+p.id+'"'+(sel===p.id?' selected':'')+'>'+esc(p.nome)+'</option>'; }).join(''); }
+function painelRota(){
+  var ctrl=el('rotactrl'), res=el('rotaresumo'), mapc=el('rotamap'); if(!ctrl) return;
+  var pts=rotaPontos();
+  var fab = (rotaFab&&rotaFab.lat!=null)
+    ? '<div style="display:flex;align-items:center;gap:8px;margin:0 0 8px"><span style="font-weight:700;font-size:13px">\uD83C\uDFED F\u00e1brica: '+esc(rotaFab.nome)+'</span><button id="rotafabtrocar" style="border:1px solid #d1d5db;background:#fff;border-radius:8px;padding:3px 9px;font-size:12px;cursor:pointer">trocar</button></div>'
+    : '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px"><input id="rotafabmun" placeholder="Cidade da f\u00e1brica de ra\u00e7\u00e3o" style="flex:1;min-width:150px;border:1.5px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px"><button id="rotafabbtn" style="border:0;border-radius:9px;padding:9px 13px;font-weight:800;font-size:13px;color:#fff;background:linear-gradient(135deg,#6d28d9,#0ea371);cursor:pointer">\uD83C\uDFED Marcar f\u00e1brica</button><span id="rotafabstatus" style="font-size:12px;color:#56756f;flex-basis:100%"></span></div>';
+  if(!pts.length){ ctrl.innerHTML=fab+'<div class="pagempty">Defina um ponto de partida: cadastre a f\u00e1brica acima ou prospecte propriedades na aba \uD83C\uDFE1 Propriedades.</div>'; if(res)res.innerHTML=''; if(mapc)mapc.style.display='none'; wireRota(); return; }
+  if(mapc)mapc.style.display='block';
+  var ab='<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px">'
+    +'<label style="flex:1;min-width:130px;font-size:12px;color:#49635d">Partida (A)<br><select id="rotaA" style="width:100%;border:1.5px solid var(--line);border-radius:9px;padding:8px;font-size:13px;margin-top:3px">'+rotaOpts(rotaA)+'</select></label>'
+    +'<label style="flex:1;min-width:130px;font-size:12px;color:#49635d">Chegada (B)<br><select id="rotaB" style="width:100%;border:1.5px solid var(--line);border-radius:9px;padding:8px;font-size:13px;margin-top:3px">'+rotaOpts(rotaB)+'</select></label></div>';
+  var usados={}; usados[rotaA]=1; usados[rotaB]=1; rotaParadas.forEach(function(id){usados[id]=1;});
+  var addopts='<option value="">\u2795 Adicionar parada (produtor)\u2026</option>'+pts.filter(function(p){return !usados[p.id];}).map(function(p){ return '<option value="'+p.id+'">'+esc(p.nome)+'</option>'; }).join('');
+  var by={}; pts.forEach(function(p){by[p.id]=p;});
+  var chips=rotaParadas.map(function(id){ var p=by[id]; if(!p)return ''; return '<span style="display:inline-flex;align-items:center;gap:5px;background:#f0edfa;color:#4c1d95;border-radius:999px;padding:3px 8px;font-size:12px;margin:0 5px 5px 0">'+esc(p.nome)+' <button class="rotaparadax" data-pid="'+id+'" style="border:0;background:none;color:#7c3aed;font-weight:800;cursor:pointer;padding:0">\u00d7</button></span>'; }).join('');
+  var paradas='<div style="margin:0 0 6px"><select id="rotaAddParada" style="width:100%;border:1.5px solid var(--line);border-radius:9px;padding:8px;font-size:13px">'+addopts+'</select></div>'+(chips?'<div style="margin:0 0 6px">'+chips+'</div>':'<div style="font-size:12px;color:#8aa39d;margin:0 0 6px">Nenhuma parada ainda \u2014 adicione os produtores que v\u00e3o aderir \u00e0 compra.</div>');
+  ctrl.innerHTML=fab+ab+paradas;
+  var s=rotaSeq(); var nProd=s.full.filter(function(p){return p.tipo==='prop';}).length; var c=rotaCusto;
+  var freteTotal=c.rkm*s.dist, fretePP=freteTotal/Math.max(nProd,1), ecoRacao=(c.cheio-c.atac)*c.sacos, ecoLiq=ecoRacao-fretePP, volTon=nProd*c.sacos*c.pkg/1000;
+  function tile(lb,vl,cor){ return '<div style="flex:1;min-width:92px;background:#f6f8f8;border-radius:10px;padding:8px 10px"><div style="font-size:11px;color:#6b857f">'+lb+'</div><div style="font-size:16px;font-weight:800;color:'+(cor||'#15514a')+'">'+vl+'</div></div>'; }
+  var tiles='<div style="display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 10px">'
+    +tile('Dist\u00e2ncia',(s.dist<1?'<1':Math.round(s.dist))+' km')
+    +tile('Produtores',String(nProd))
+    +tile('Volume',(volTon<10?volTon.toFixed(1):Math.round(volTon))+' t')
+    +tile('Frete total',reais(freteTotal))
+    +tile('Frete/produtor',reais(fretePP),'#b45309')
+    +tile('Economia/produtor',reais(ecoLiq),ecoLiq>=0?'#0ea371':'#dc2626')+'</div>';
+  function fld(lb,k,v){ return '<label style="flex:1;min-width:92px;font-size:11px;color:#6b857f">'+lb+'<br><input type="number" step="any" class="rotacusto" data-k="'+k+'" value="'+v+'" style="width:100%;border:1.5px solid var(--line);border-radius:8px;padding:6px 8px;font-size:13px;margin-top:3px"></label>'; }
+  var campos='<div style="font-size:12px;color:#49635d;font-weight:700;margin:4px 0 4px">Par\u00e2metros (edite)</div><div style="display:flex;gap:6px;flex-wrap:wrap">'
+    +fld('R$/km','rkm',c.rkm)+fld('Ra\u00e7\u00e3o cheia R$','cheio',c.cheio)+fld('Ra\u00e7\u00e3o coletiva R$','atac',c.atac)+fld('Sacos/produtor','sacos',c.sacos)+fld('kg/saco','pkg',c.pkg)+'</div>';
+  if(res) res.innerHTML=tiles+campos+'<div style="font-size:11.5px;color:#8aa39d;margin-top:8px">Rota A\u2192paradas\u2192B por vizinho mais pr\u00f3ximo. Economia/produtor = (ra\u00e7\u00e3o cheia \u2212 coletiva)\u00d7sacos \u2212 frete rateado.</div>';
+  wireRota(); rotaDraw();
+}
+function rotaDraw(){ var s=rotaSeq(), host=el('rotamap'); if(!window.L||!host){ if(host)host.style.display='none'; return; } if(!rotaMap){ rotaMap=L.map('rotamap',{zoomControl:false,attributionControl:false}).setView([myLoc?myLoc.lat:-5.5,myLoc?myLoc.lng:-37],5); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(rotaMap); rotaLayer=L.layerGroup().addTo(rotaMap); } setTimeout(function(){ try{ rotaMap.invalidateSize(); }catch(e){} },90); rotaLayer.clearLayers(); if(s.full.length>1) L.polyline(s.full.map(function(p){return [p.lat,p.lng];}),{color:'#0ea371',weight:3,opacity:.85}).addTo(rotaLayer); var bounds=[]; s.full.forEach(function(p,i){ var isA=s.A&&p.id===s.A.id, isB=s.B&&p.id===s.B.id; var cor=isA?'#0ea371':(isB?'#dc2626':'#6d28d9'); var lbl=isA?'A':(isB?'B':String(i)); L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',html:'<div style="background:'+cor+';color:#fff;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 11px sans-serif;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4)">'+lbl+'</div>',iconSize:[20,20],iconAnchor:[10,10]})}).addTo(rotaLayer).bindPopup('<b>'+esc(p.nome)+'</b>'); bounds.push([p.lat,p.lng]); }); if(bounds.length){ try{ rotaMap.fitBounds(bounds,{padding:[30,30],maxZoom:11}); }catch(e){} } }
+function wireRota(){ var b=el('rotafabbtn'); if(b)b.onclick=rotaAddFab; var fm=el('rotafabmun'); if(fm)fm.onkeydown=function(e){ if(e.key==='Enter')rotaAddFab(); }; var tr=el('rotafabtrocar'); if(tr)tr.onclick=function(){ rotaFab=null; if(rotaA==='fab')rotaA='base'; if(rotaB==='fab')rotaB='base'; rotaSave(); painelRota(); }; var sa=el('rotaA'); if(sa)sa.onchange=function(){ rotaA=this.value; rotaSave(); painelRota(); }; var sb2=el('rotaB'); if(sb2)sb2.onchange=function(){ rotaB=this.value; rotaSave(); painelRota(); }; var ap=el('rotaAddParada'); if(ap)ap.onchange=function(){ var v=this.value; if(v&&rotaParadas.indexOf(v)<0){ rotaParadas.push(v); rotaSave(); painelRota(); } }; document.querySelectorAll('#painel-rota .rotaparadax').forEach(function(x){ x.onclick=function(){ var id=this.getAttribute('data-pid'); rotaParadas=rotaParadas.filter(function(p){return p!==id;}); rotaSave(); painelRota(); }; }); document.querySelectorAll('#painel-rota .rotacusto').forEach(function(x){ x.onchange=function(){ var k=this.getAttribute('data-k'), val=parseFloat(String(this.value).replace(',','.')); if(!isNaN(val))rotaCusto[k]=val; rotaSave(); painelRota(); }; }); }
 function painelPolos(){
   el('painel-polos').innerHTML='<p style="font-size:12.5px;color:#49635d;margin:2px 0 10px">Sequência nacional por partes (produção: Peixe BR 2025). Comece pelo Maranhão.</p>'+POLOS_BR.map(p=>'<div class="poloitem'+(p.hot?' hot':'')+'"><div class="pe">'+p.n+'. '+esc(p.uf)+'</div><div class="mu">'+esc(p.mu)+' — '+esc(p.t)+'</div></div>').join('');
 }
