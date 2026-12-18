@@ -123,7 +123,7 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
 .pedcats{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;flex:none}
 .pedcats::-webkit-scrollbar{display:none}
 .pedlist{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;background:#fff}
-.pedrow{display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid var(--line)}
+.pedrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid var(--line)}
 .pedrow .nm{flex:1;font-size:14px;font-weight:600;line-height:1.25}
 .pedrow .un{font-size:11px;color:var(--muted);font-weight:500;display:block;margin-top:2px}
 .qbox{display:flex;align-items:center;gap:0;flex:none}
@@ -133,6 +133,16 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
 .qin{width:52px;height:36px;text-align:center;border:1.5px solid var(--line);border-left:0;border-right:0;font-size:15px;font-family:var(--b);padding:0}
 .qin:focus{outline:none}
 .pedrow.sel{background:#f2faf7}
+.pedrow .forn{display:inline-block;margin-top:3px;font-size:10.5px;font-weight:700;color:#0e7490;background:#e0f2fe;border-radius:6px;padding:1px 6px}
+.pedprc{flex-basis:100%;display:none;align-items:center;gap:7px;margin:2px 0 0;font-size:12.5px;color:var(--muted)}
+.pedrow.sel .pedprc{display:flex}
+.pedprc .prcin{width:92px;height:30px;border:1.5px solid var(--line);border-radius:8px;padding:0 8px;font-size:13px;font-family:var(--b)}
+.pedprc .prcin:focus{outline:none;border-color:var(--brand)}
+.pedprc .psub{margin-left:auto;font-weight:800;color:var(--fg)}
+.pedtotal{font-size:14px;font-weight:800;color:var(--fg);margin:0 0 8px;display:none}
+.pedtotal b{color:var(--brand)}
+.pedobs{width:100%;box-sizing:border-box;margin:0 0 10px;border:1.5px solid var(--line);border-radius:10px;padding:9px 11px;font-size:13px;font-family:var(--b);resize:vertical;min-height:40px}
+.pedobs:focus{outline:none;border-color:var(--brand)}
 .pedfoot{flex:none;padding-top:12px;border-top:1px solid var(--line);margin-top:4px}
 .pedresumo{font-size:13px;color:var(--fg);margin-bottom:10px;font-weight:600}
 .pedresumo b{color:var(--brand)}
@@ -265,6 +275,8 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
     <div class="pedlist" id="pedlist"></div>
     <div class="pedfoot">
       <div class="pedresumo" id="pedresumo">Nenhum item ainda.</div>
+      <div class="pedtotal" id="pedtotal"></div>
+      <textarea class="pedobs" id="pedobs" placeholder="Observação (opcional): marca, prazo, forma de entrega…"></textarea>
       <button class="pedenviar" id="pedenviar" disabled>Enviar pedido pelo WhatsApp</button>
       <button class="pedenviar" id="pedpagar" disabled style="display:none;margin-top:8px;background:linear-gradient(135deg,#0ea371,#0891b2)">💳 Pagar pelo Cakto</button>
       <button class="pedlimpar" id="pedlimpar">Limpar / Fechar</button>
@@ -590,12 +602,29 @@ const PED_CATS=[
 let pedCat=PED_CATS[0][0];
 const pedido={}; // item -> quantidade
 let pedToken=null, pedSalvo=false;
+const pedPreco={}; // item -> preço unitário informado nesta comanda
+/* Opcional: preço padrão (R$/un) e/ou fornecedor por item, para precificar e agrupar.
+   Ex.: 'Ração alevino 45% (saco 25kg)': { preco: 145, fornecedor: 'Nutriaqua' } */
+const PED_META_CUSTOM = {};
+function pedMeta(it){ return PED_META_CUSTOM[it]||{}; }
+function pedFornecedor(it){ return ((pedMeta(it).fornecedor)||'').trim(); }
+function pedPrecoDe(it){ if(it in pedPreco) return pedPreco[it]; const p=pedMeta(it).preco; return (p!=null&&p!=='')?Number(p):null; }
+function pedSubtotal(it){ const p=pedPrecoDe(it), q=pedido[it]||0; return (p!=null&&q>0)?p*q:null; }
+function pedTotalValor(){ let t=0,has=false; for(const k in pedido){ if(pedido[k]>0){ const sx=pedSubtotal(k); if(sx!=null){ t+=sx; has=true; } } } return has?t:null; }
+function pedTemFornecedor(){ for(const k in pedido){ if(pedido[k]>0 && pedFornecedor(k)) return true; } return false; }
+function pedGrupos(){
+  const sel=Object.keys(pedido).filter(function(k){return pedido[k]>0;});
+  if(pedTemFornecedor()){ const map={}; sel.forEach(function(it){ const f=pedFornecedor(it)||'Sem fornecedor'; (map[f]=map[f]||[]).push(it); }); return Object.keys(map).sort().map(function(f){return {label:'🏭 '+f, itens:map[f]};}); }
+  return PED_CATS.map(function(c){ return {label:c[1], itens:c[2].filter(function(it){return pedido[it]>0;})}; }).filter(function(g){return g.itens.length;});
+}
+function brl(v){ return 'R$ '+Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
 function pedTotal(){ let n=0; for(const k in pedido){ if(pedido[k]>0) n++; } return n; }
 function pedAtualiza(){
   const n=pedTotal();
   el('pedresumo').innerHTML = n? ('🧺 <b>'+n+'</b> '+(n===1?'item':'itens')+' no pedido') : 'Nenhum item ainda.';
   el('pedenviar').disabled = n===0;
   const pp=el('pedpagar'); if(pp){ const temLink=!!pedCaktoLink(); pp.style.display=temLink?'block':'none'; pp.disabled=(n===0)||!temLink; }
+  const tv=el('pedtotal'); if(tv){ const t=pedTotalValor(); if(t!=null){ tv.style.display='block'; tv.innerHTML='Total estimado: <b>'+brl(t)+'</b>'; } else { tv.style.display='none'; } }
 }
 function pedRender(){
   el('pedcats').innerHTML=PED_CATS.map(([id,lb])=>`<button class="chip ${id===pedCat?'on':'off'}" data-pc="${id}">${esc(lb)}</button>`).join('');
@@ -603,24 +632,32 @@ function pedRender(){
   const cat=PED_CATS.find(x=>x[0]===pedCat), itens=cat?cat[2]:[];
   el('pedlist').innerHTML=itens.map(it=>{
     const q=pedido[it]||0, m=it.match(/^(.*?)\s*\(([^)]+)\)\s*$/), nome=m?m[1]:it, un=m?m[2]:'';
+    const forn=pedFornecedor(it), pv=pedPrecoDe(it), sub=pedSubtotal(it);
     return `<div class="pedrow ${q>0?'sel':''}" data-it="${esc(it)}">
-      <div class="nm">${esc(nome)}${un?`<span class="un">${esc(un)}</span>`:''}</div>
+      <div class="nm">${esc(nome)}${un?`<span class="un">${esc(un)}</span>`:''}${forn?`<span class="forn">🏭 ${esc(forn)}</span>`:''}</div>
       <div class="qbox">
         <button class="qbtn" data-d="-1" aria-label="menos">−</button>
         <input class="qin" type="number" inputmode="numeric" min="0" value="${q>0?q:''}" placeholder="0">
         <button class="qbtn" data-d="1" aria-label="mais">＋</button>
       </div>
+      <div class="pedprc">
+        <span>R$/un</span>
+        <input class="prcin" type="number" inputmode="decimal" min="0" step="0.01" value="${pv!=null?pv:''}" placeholder="preço">
+        <span class="psub">${sub!=null?('= '+brl(sub)):''}</span>
+      </div>
     </div>`;
   }).join('');
   el('pedlist').querySelectorAll('.pedrow').forEach(row=>{
-    const it=row.dataset.it, inp=row.querySelector('.qin');
-    row.querySelector('[data-d="1"]').onclick=()=>{ pedido[it]=(pedido[it]||0)+1; inp.value=pedido[it]; row.classList.add('sel'); pedAtualiza(); };
-    row.querySelector('[data-d="-1"]').onclick=()=>{ pedido[it]=Math.max(0,(pedido[it]||0)-1); inp.value=pedido[it]||''; row.classList.toggle('sel',pedido[it]>0); pedAtualiza(); };
-    inp.oninput=()=>{ const v=Math.max(0,parseInt(inp.value)||0); pedido[it]=v; row.classList.toggle('sel',v>0); pedAtualiza(); };
+    const it=row.dataset.it, inp=row.querySelector('.qin'), prc=row.querySelector('.prcin'), psub=row.querySelector('.psub');
+    function upSub(){ const sx=pedSubtotal(it); if(psub) psub.textContent = sx!=null?('= '+brl(sx)):''; }
+    row.querySelector('[data-d="1"]').onclick=()=>{ pedido[it]=(pedido[it]||0)+1; inp.value=pedido[it]; row.classList.add('sel'); upSub(); pedAtualiza(); };
+    row.querySelector('[data-d="-1"]').onclick=()=>{ pedido[it]=Math.max(0,(pedido[it]||0)-1); inp.value=pedido[it]||''; row.classList.toggle('sel',pedido[it]>0); upSub(); pedAtualiza(); };
+    inp.oninput=()=>{ const v=Math.max(0,parseInt(inp.value)||0); pedido[it]=v; row.classList.toggle('sel',v>0); upSub(); pedAtualiza(); };
+    if(prc) prc.oninput=()=>{ const v=parseFloat(prc.value); pedPreco[it]=isNaN(v)?null:v; upSub(); pedAtualiza(); };
   });
   pedAtualiza();
 }
-if(el('pedbtn')) el('pedbtn').onclick=()=>{ pedToken=null; pedSalvo=false; el('pedov').classList.add('on'); pedRender(); pedAtualiza(); };
+if(el('pedbtn')) el('pedbtn').onclick=()=>{ pedToken=null; pedSalvo=false; for(const k in pedPreco) delete pedPreco[k]; if(el('pedobs'))el('pedobs').value=''; el('pedov').classList.add('on'); pedRender(); pedAtualiza(); };
 if(el('pedauto')) el('pedauto').onclick=()=>{
   let d=null;
   try{ if(window.parent && window.parent!==window && typeof window.parent.mercadoInsumos==='function') d=window.parent.mercadoInsumos(); }catch(e){}
@@ -631,25 +668,33 @@ if(el('pedauto')) el('pedauto').onclick=()=>{
   pedRender();
   toast(n? ('Preenchi '+n+' item(ns) com o cálculo do app 🐟') : 'Nada calculado ainda.');
 };
-el('pedlimpar').onclick=()=>{ for(const k in pedido) delete pedido[k]; pedToken=null; pedSalvo=false; el('pedov').classList.remove('on'); };
+el('pedlimpar').onclick=()=>{ for(const k in pedido) delete pedido[k]; for(const k in pedPreco) delete pedPreco[k]; if(el('pedobs'))el('pedobs').value=''; pedToken=null; pedSalvo=false; el('pedov').classList.remove('on'); };
 el('pedov').onclick=(e)=>{ if(e.target===el('pedov')) el('pedov').classList.remove('on'); };
 function pedMontaItens(){ const o={}; for(const k in pedido){ if(pedido[k]>0) o[k]=pedido[k]; } return o; }
 async function pedSalvar(){
   if(pedSalvo) return pedToken;
   const itensObj=pedMontaItens(); if(!Object.keys(itensObj).length) return null;
   if(!pedToken) pedToken=((self.crypto&&crypto.randomUUID)?crypto.randomUUID():(''+Date.now()+Math.random())).replace(/[^a-z0-9]/gi,'').slice(0,24);
-  try{ if(sb&&user){ const row={itens:itensObj,status:'aberto',pago:false,pagamento_ref:pedToken}; if(myLoc){row.lat=myLoc.lat;row.lng=myLoc.lng;} await sb.from('mercado_pedidos').insert(row); pedSalvo=true; } }catch(e){}
+  const tot=pedTotalValor();
+  const obs=(el('pedobs')&&el('pedobs').value.trim())||'';
+  try{ if(sb&&user){ const row={itens:itensObj,status:'aberto',pago:false,pagamento_ref:pedToken}; if(tot!=null)row.total=tot; if(myLoc){row.lat=myLoc.lat;row.lng=myLoc.lng;}
+      let novoId=null;
+      try{ const ins=await sb.from('mercado_pedidos').insert(row).select('id').single(); if(ins&&ins.data)novoId=ins.data.id; }catch(e){ try{ await sb.from('mercado_pedidos').insert(row); }catch(e2){} }
+      pedSalvo=true;
+      if(obs&&novoId){ try{ await sb.from('mercado_pedidos').update({obs:obs}).eq('id',novoId); }catch(e){} }
+  } }catch(e){}
   return pedToken;
 }
 el('pedenviar').onclick=async ()=>{
+  const grupos=pedGrupos();
+  if(!grupos.length){ toast('Coloque a quantidade de pelo menos um item.'); return; }
   const linhas=[];
-  PED_CATS.forEach(([id,lb,itens])=>{
-    const doCat=itens.filter(it=>pedido[it]>0);
-    if(doCat.length){ linhas.push('*'+lb+'*'); doCat.forEach(it=>linhas.push('• '+it+': '+pedido[it])); linhas.push(''); }
-  });
-  if(!linhas.length){ toast('Coloque a quantidade de pelo menos um item.'); return; }
+  grupos.forEach(function(g){ linhas.push('*'+g.label+'*'); g.itens.forEach(function(it){ const sx=pedSubtotal(it); linhas.push('• '+it+': '+pedido[it]+(sx!=null?(' — '+brl(sx)):'')); }); linhas.push(''); });
+  const tot=pedTotalValor(); if(tot!=null) linhas.push('*Total estimado: '+brl(tot)+'*');
+  const obs=(el('pedobs')&&el('pedobs').value.trim())||'';
   await pedSalvar();
   let msg='Olá! Quero fazer um pedido pelo AuFish 🐟:\n\n'+linhas.join('\n').trim();
+  if(obs) msg+='\n\n📝 Observação: '+obs;
   if(myLoc) msg+='\n\n📍 Minha região: https://maps.google.com/?q='+myLoc.lat+','+myLoc.lng;
   if(pedCaktoLink()) msg+='\n\n💳 Vou pagar pelo Cakto pelo próprio app.';
   window.open('https://wa.me/'+WHATS_DONO+'?text='+encodeURIComponent(msg),'_blank');
