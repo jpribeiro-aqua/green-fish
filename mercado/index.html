@@ -344,7 +344,13 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
     <div id="painel-funil" style="display:none"></div>
     <div id="painel-polos" style="display:none"></div>
     <div id="painel-props" style="display:none">
-      <p style="font-size:12.5px;color:#49635d;margin:2px 0 8px">Propriedades vindas da <b>Prospecção rural</b> do app (CAR, INCRA, OSM, CNPJ). <span id="propcount" style="font-weight:800;color:#15514a"></span></p>
+      <p style="font-size:12.5px;color:#49635d;margin:2px 0 8px">Prospecte propriedades (fazendas, pisciculturas, agropecuárias) por município ou perto de você. <span id="propcount" style="font-weight:800;color:#15514a"></span></p>
+      <div id="propform" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 6px">
+        <input id="propmun" placeholder="Município (ex.: Chapadinha MA) — vazio usa sua propriedade" style="flex:1;min-width:160px;border:1.5px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px">
+        <input id="propraio" type="number" min="1" max="150" value="30" title="Raio em km" style="width:66px;border:1.5px solid var(--line);border-radius:9px;padding:8px;font-size:13px">
+        <button id="propbuscar" style="border:none;border-radius:9px;padding:9px 14px;font-family:var(--h);font-weight:800;font-size:13px;color:#fff;background:linear-gradient(135deg,#6d28d9,#0ea371);cursor:pointer">🔎 Prospectar</button>
+      </div>
+      <div id="propstatus" style="font-size:12px;color:#56756f;margin:0 0 8px"></div>
       <div id="propmap"></div>
       <div class="cluslist" id="proplist"></div>
     </div>
@@ -889,6 +895,37 @@ function painelFunil(){
 }
 let propMap=null, propLayer=null;
 function lerProspRural(){ try{ const R=JSON.parse(localStorage.getItem('greenfish-rural')||'null'); if(!R||!Array.isArray(R.itens)) return []; return R.itens.map(x=>{ const la=+x.lat, lo=+(x.lon!=null?x.lon:x.lng); if(!isFinite(la)||!isFinite(lo)) return null; return {nome:x.nome||x.razao||x.nomeReg||'(sem nome)', lat:la, lng:lo, mun:x.mun||'', atv:(typeof x.atv==='string'?x.atv:'')||x.cnae||'', fonte:x.fonte||'', end:x.end||'', tel:x.tel||x.wa||''}; }).filter(Boolean); }catch(e){ return []; } }
+function propStatus(t){ const x=el('propstatus'); if(x) x.textContent=t||''; }
+async function prospectarProps(){
+  const btn=el('propbuscar'); if(!btn) return;
+  const raio=Math.max(1,Math.min(150, parseFloat((el('propraio')&&el('propraio').value)||'30')||30));
+  const munTxt=((el('propmun')&&el('propmun').value)||'').trim();
+  let lat=null,lng=null,centro='';
+  try{
+    btn.disabled=true;
+    if(munTxt){ propStatus('Localizando '+munTxt+'\u2026'); const g=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q='+encodeURIComponent(munTxt)).then(r=>r.json()); if(g&&g[0]){ lat=+g[0].lat; lng=+g[0].lon; centro=munTxt; } else { propStatus('N\u00e3o achei esse munic\u00edpio. Confira o nome.'); btn.disabled=false; return; } }
+    if(lat==null && myLoc){ lat=myLoc.lat; lng=myLoc.lng; centro='sua regi\u00e3o'; }
+    if(lat==null){ propStatus('Marque sua propriedade (bot\u00e3o Marcar) ou digite um munic\u00edpio.'); btn.disabled=false; return; }
+    propStatus('Buscando no OpenStreetMap num raio de '+raio+' km\u2026');
+    const R=Math.round(raio*1000);
+    const partes=['nwr["landuse"="aquaculture"]','nwr["aquaculture"]','nwr["shop"="agrarian"]','nwr["shop"="farm"]','nwr["shop"="pet"]','nwr["landuse"="farmyard"]','nwr["place"="farm"]'];
+    const q='[out:json][timeout:25];('+partes.map(p=>p+'(around:'+R+','+lat+','+lng+');').join('')+');out center tags 300;';
+    const data=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)}).then(r=>r.json());
+    const els=(data&&data.elements)||[];
+    const novos=els.map(e=>{ const t=e.tags||{}; const la=(e.lat!=null)?e.lat:(e.center&&e.center.lat), lo=(e.lon!=null)?e.lon:(e.center&&e.center.lon); if(la==null||lo==null) return null;
+      const atv = (t.aquaculture||t.landuse==='aquaculture')?'Aquicultura' : (t.shop==='agrarian'||t.shop==='farm')?'Agropecu\u00e1ria/ra\u00e7\u00e3o' : (t.shop==='pet')?'Pet/insumos' : (t.landuse==='farmyard'||t.place==='farm')?'Fazenda' : (t.shop||t.landuse||t.place||'');
+      return {nome:t.name||t.brand||t.operator||'(sem nome)', lat:la, lon:lo, mun:[t['addr:city'],t['addr:state']].filter(Boolean).join(' - ')||centro, atv:atv, fonte:'OSM', end:[t['addr:street'],t['addr:housenumber']].filter(Boolean).join(', '), tel:String(t.phone||t['contact:phone']||t['contact:whatsapp']||'').replace(/[^0-9]/g,''), osm:e.type+'/'+e.id}; }).filter(Boolean);
+    let Rr={}; try{ Rr=JSON.parse(localStorage.getItem('greenfish-rural')||'{}')||{}; }catch(e){ Rr={}; }
+    if(!Array.isArray(Rr.itens)) Rr.itens=[];
+    const vistos=new Set(Rr.itens.map(x=>x.osm).filter(Boolean));
+    let add=0; novos.forEach(n=>{ if(n.osm&&vistos.has(n.osm)) return; if(n.osm) vistos.add(n.osm); Rr.itens.push(n); add++; });
+    Rr.quando=new Date().toISOString();
+    try{ localStorage.setItem('greenfish-rural', JSON.stringify(Rr)); }catch(e){ try{ Rr.itens=Rr.itens.slice(0,1200); localStorage.setItem('greenfish-rural', JSON.stringify(Rr)); }catch(_){} }
+    propStatus(add+' nova(s) de '+novos.length+' encontrada(s) \u00b7 total '+Rr.itens.length+'.');
+    painelProps();
+  }catch(e){ propStatus('N\u00e3o consegui buscar agora (tente de novo em instantes).'); }
+  finally{ if(btn) btn.disabled=false; }
+}
 function painelProps(){
   const ps=lerProspRural(), host=el('propmap');
   if(!ps.length){ if(host) host.style.display='none'; const c=el('propcount'); if(c) c.textContent=''; el('proplist').innerHTML='<div class="pagempty">Nenhuma propriedade prospectada ainda.<br>No app principal, abra <b>\uD83D\uDED2 Camada de mercado \u203A Prospec\u00e7\u00e3o rural</b>, escolha a \u00e1rea e toque em <b>\uD83D\uDD0E Buscar</b>. As propriedades aparecem aqui sozinhas.</div>'; return; }
@@ -910,6 +947,7 @@ function painelPolos(){
 }
 if(el('painelseg')) el('painelseg').addEventListener('click',e=>{ const b=e.target.closest('button[data-pseg]'); if(b) painelTab(b.dataset.pseg); });
 if(el('painelbtn')) el('painelbtn').onclick=abrirPainel;
+if(el('propbuscar')) el('propbuscar').onclick=prospectarProps;
 if(el('painelfechar')) el('painelfechar').onclick=()=>el('painelov').classList.remove('on');
 if(el('painelov')) el('painelov').onclick=e=>{ if(e.target===el('painelov')) el('painelov').classList.remove('on'); };
 if(el('comofcta')) el('comofcta').onclick=()=>{ const c=el('conteudo'); if(c) c.scrollIntoView({behavior:'smooth',block:'start'}); };
