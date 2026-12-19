@@ -1270,7 +1270,7 @@ function painelPolos(){
     if(p.custom) acts+='<button type="button" class="pol-edit" data-n="'+p.n+'" title="Editar" style="flex:none;border:1px solid #cbd5d1;border-radius:8px;padding:7px 9px;font-size:12.5px;background:#fff;cursor:pointer">\u270F\uFE0F</button><button type="button" class="pol-del" data-n="'+p.n+'" title="Remover" style="flex:none;border:1px solid #fecaca;border-radius:8px;padding:7px 9px;font-size:12.5px;background:#fff;cursor:pointer">\uD83D\uDDD1\uFE0F</button>';
     return '<div class="poloitem'+(p.hot?' hot':'')+'" style="display:block">'
       +'<div style="display:flex;align-items:flex-start;gap:8px">'
-      +'<div style="flex:1"><div class="pe">'+esc(String(p.n))+'. '+esc(p.uf)+(p.custom?' <span style="font-size:10px;color:#6d28d9;font-weight:700">(seu)</span>':'')+'</div><div class="mu">'+esc(p.mu)+(p.t?' \u2014 '+esc(p.t):'')+'</div></div>'
+      +'<div style="flex:1"><div class="pe">'+(p.custom?'\uD83D\uDCCD ':esc(String(p.n))+'. ')+esc(p.uf)+(p.custom?' <span style="font-size:10px;color:#6d28d9;font-weight:700">(seu)</span>':'')+'</div><div class="mu">'+esc(p.mu)+(p.t?' \u2014 '+esc(p.t):'')+'</div></div>'
       +'<button class="pol-st" data-n="'+p.n+'" style="flex:none;border:0;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:800;cursor:pointer;color:'+st[1]+';background:'+st[2]+';white-space:nowrap">'+st[0]+'</button></div>'
       +'<div style="display:flex;gap:6px;margin:7px 0 0">'+acts+'</div>'
       +box
@@ -1302,7 +1302,7 @@ function polMapRender(all){ var host=el('polmap'); if(!host) return; if(!window.
   setTimeout(function(){ try{ polMap.invalidateSize(); }catch(e){} },90);
   polLayer.clearLayers(); var bounds=[];
   all.forEach(function(p){ if(p.lat==null||p.lng==null) return; var col=POL_ST[polStIdx(p.n)][1]; var html='<div style="background:'+col+';color:#fff;border:2px solid #fff;border-radius:50%;width:16px;height:16px;box-shadow:0 1px 4px rgba(0,0,0,.35)"></div>';
-    var pop='<div style="min-width:150px"><b>'+esc(String(p.n))+'. '+esc(p.uf)+'</b><br><small>'+esc(p.mu)+'</small><div style="display:flex;gap:5px;margin-top:7px"><button class="polpop-prosp" data-n="'+p.n+'" style="flex:1;border:0;border-radius:7px;padding:6px;font-size:12px;font-weight:800;color:#fff;background:linear-gradient(135deg,#6d28d9,#0ea371);cursor:pointer">\uD83D\uDD0E Prospectar</button><button class="polpop-rota" data-n="'+p.n+'" style="flex:none;border:1px solid #cbd5d1;border-radius:7px;padding:6px 8px;font-size:12px;font-weight:700;color:#15514a;background:#fff;cursor:pointer">\uD83D\uDE9A</button></div></div>';
+    var pop='<div style="min-width:150px"><b>'+(p.custom?'\uD83D\uDCCD ':esc(String(p.n))+'. ')+esc(p.uf)+'</b><br><small>'+esc(p.mu)+'</small><div style="display:flex;gap:5px;margin-top:7px"><button class="polpop-prosp" data-n="'+p.n+'" style="flex:1;border:0;border-radius:7px;padding:6px;font-size:12px;font-weight:800;color:#fff;background:linear-gradient(135deg,#6d28d9,#0ea371);cursor:pointer">\uD83D\uDD0E Prospectar</button><button class="polpop-rota" data-n="'+p.n+'" style="flex:none;border:1px solid #cbd5d1;border-radius:7px;padding:6px 8px;font-size:12px;font-weight:700;color:#15514a;background:#fff;cursor:pointer">\uD83D\uDE9A</button></div></div>';
     L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',html:html,iconSize:[16,16],iconAnchor:[8,8]})}).addTo(polLayer).bindPopup(pop); bounds.push([p.lat,p.lng]); });
   if(bounds.length){ try{ polMap.fitBounds(bounds,{padding:[28,28],maxZoom:6}); }catch(e){} }
 }
