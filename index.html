@@ -5451,9 +5451,10 @@ window.mercadoInsumos=function(){
       ha=m2/10000;
     }catch(e){}
     if(ha>0){ var cal=Math.ceil(ha*2); if(cal>0){ itens["Calcário dolomítico (tonelada)"]=cal; teve=true; } }
-    return teve?{itens:itens, ha:ha}:null;
+    try{ localStorage.setItem('greenfish-insumos-calc', JSON.stringify({itens:itens, ha:ha, ts:Date.now()})); }catch(e){} return teve?{itens:itens, ha:ha}:null;
   }catch(e){ return null; }
 };
+try{ setTimeout(function(){ try{ window.mercadoInsumos&&window.mercadoInsumos(); }catch(_e){} }, 2500); }catch(_e){}
 
 function drawFeedDash(){
   if(feedEl.hidden) return;

@@ -790,12 +790,12 @@ if(el('pedbtn')) el('pedbtn').onclick=()=>{ pedToken=null; pedSalvo=false; for(c
 if(el('pedauto')) el('pedauto').onclick=()=>{
   let d=null;
   try{ if(window.parent && window.parent!==window && typeof window.parent.mercadoInsumos==='function') d=window.parent.mercadoInsumos(); }catch(e){}
-  if(!d || !d.itens || !Object.keys(d.itens).length){ toast('Informe o povoamento e as dimensões dos viveiros no app que eu calculo. 🐟'); return; }
+  if(!d || !d.itens || !Object.keys(d.itens).length){ try{ var _rw=localStorage.getItem('greenfish-insumos-calc'); if(_rw){ var _c=JSON.parse(_rw); if(_c&&_c.itens&&Object.keys(_c.itens).length) d=_c; } }catch(e){} } if(!d || !d.itens || !Object.keys(d.itens).length){ toast('Sem cálculo ainda. Abra pelo app (aba Mercado Coletivo) e preencha o povoamento/viveiros na Calculadora. 🐟'); return; }
   let n=0;
-  for(const it in d.itens){ const q=Math.max(0,Math.round(d.itens[it]||0)); if(q>0){ pedido[it]=q; n++; } }
+  var _nom=[]; for(const it in d.itens){ const q=Math.max(0,Math.round(d.itens[it]||0)); if(q>0){ pedido[it]=q; n++; _nom.push(it.replace(/\s*\(.*\)$/,'')+' ×'+q); } }
   for(const c of PED_CATS){ if(c[2].some(x=>pedido[x]>0)){ pedCat=c[0]; break; } }
   pedRender();
-  toast(n? ('Preenchi '+n+' item(ns) com o cálculo do app 🐟') : 'Nada calculado ainda.');
+  if(n){ try{ var _li=el('pedlista'); if(_li){ var _b=[].slice.call(_li.querySelectorAll('*')).filter(function(e){return /×\s*\d/.test(e.textContent)&&e.children.length===0;})[0]; if(_b&&_b.scrollIntoView) setTimeout(function(){_b.scrollIntoView({block:'center',behavior:'smooth'});},120); } }catch(e){} } toast(n? ('✓ Preenchi: '+_nom.join(', ')+' 🐟') : 'Nada calculado ainda.');
 };
 el('pedlimpar').onclick=()=>{ for(const k in pedido) delete pedido[k]; for(const k in pedPreco) delete pedPreco[k]; if(el('pedobs'))el('pedobs').value=''; pedToken=null; pedSalvo=false; el('pedov').classList.remove('on'); };
 el('pedov').onclick=(e)=>{ if(e.target===el('pedov')) el('pedov').classList.remove('on'); };
