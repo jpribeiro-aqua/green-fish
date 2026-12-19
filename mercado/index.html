@@ -1295,6 +1295,7 @@ function painelPolos(){
   wirePolos();
 }
 function polMapRender(all){ var host=el('polmap'); if(!host) return; if(!window.L){ host.style.display='none'; return; } host.style.display='block';
+  if(polMap && polMap.getContainer()!==host){ try{polMap.remove();}catch(e){} polMap=null; polLayer=null; }
   if(!polMap){ polMap=L.map('polmap',{zoomControl:false,attributionControl:false}).setView([-10,-50],3.4); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(polMap); polLayer=L.layerGroup().addTo(polMap); addMapZoom('polmap',function(){return polMap;});
     polMap.on('popupopen',function(e){ var node=e.popup&&e.popup._contentNode; if(!node) return; var bp=node.querySelector('.polpop-prosp'); if(bp) bp.onclick=function(){ var n=this.getAttribute('data-n'); polMap.closePopup(); polProspOpen=n; painelPolos(); polDoBuscar(n); }; var br=node.querySelector('.polpop-rota'); if(br) br.onclick=function(){ polToRota(this.getAttribute('data-n')); }; });
   }
