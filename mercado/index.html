@@ -453,7 +453,7 @@ function abrirPicker(inicial,titulo,cb){
   setTimeout(()=>{
     if(!window.L){ toast('Mapa indisponível agora.'); return; }
     if(!pickMap){
-      pickMap=L.map('pickmap',{attributionControl:false}).setView([c.lat,c.lng],z);
+      pickMap=L.map('pickmap',{attributionControl:false}).setView([c.lat,c.lng],z); addMapZoom('pickmap',function(){return pickMap;});
       const pbase={
         'Satélite':L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'© Esri, Maxar'}),
         'Ruas':L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}),
@@ -503,7 +503,7 @@ function desenharMapa(){
   if(!myLoc && !comGeo.length){ el('map').classList.remove('on'); return; }
   el('map').classList.add('on');
   if(!map){
-    map=L.map('map',{zoomControl:false,attributionControl:false}).setView([myLoc?myLoc.lat:-5.5, myLoc?myLoc.lng:-37],6);
+    map=L.map('map',{zoomControl:false,attributionControl:false}).setView([myLoc?myLoc.lat:-5.5, myLoc?myLoc.lng:-37],6); addMapZoom('map',function(){return map;});
     const base={
       'Ruas':L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}),
       'Satélite':L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'© Esri, Maxar'}),
@@ -831,7 +831,7 @@ function pagMapa(){
   if(!pts.length && !myLoc){ el('pagmap').style.display='none'; return; }
   el('pagmap').style.display='';
   if(!pagMap){ pagMap=L.map('pagmap',{zoomControl:false,attributionControl:false}).setView([myLoc?myLoc.lat:-5.5,myLoc?myLoc.lng:-37],6);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18}).addTo(pagMap); }
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18}).addTo(pagMap); addMapZoom('pagmap',function(){return pagMap;}); }
   if(pagLayer) pagLayer.remove();
   pagLayer=L.layerGroup().addTo(pagMap);
   const bounds=[];
