@@ -503,7 +503,7 @@ function desenharMapa(){
   if(!myLoc && !comGeo.length){ el('map').classList.remove('on'); return; }
   el('map').classList.add('on');
   if(!map){
-    map=L.map('map',{zoomControl:false,attributionControl:false}).setView([myLoc?myLoc.lat:-5.5, myLoc?myLoc.lng:-37],6); addMapZoom('map',function(){return map;});
+    map=L.map('map',{zoomControl:false,attributionControl:false}).setView([myLoc?myLoc.lat:-5.5, myLoc?myLoc.lng:-37],6);
     const base={
       'Ruas':L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}),
       'Satélite':L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'© Esri, Maxar'}),
