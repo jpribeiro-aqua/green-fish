@@ -758,7 +758,7 @@ function pedAtualiza(){
 function pedRender(){
   el('pedcats').innerHTML=PED_CATS.map(([id,lb])=>`<button class="chip ${id===pedCat?'on':'off'}" data-pc="${id}">${esc(lb)}</button>`).join('');
   el('pedcats').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{pedCat=c.dataset.pc;pedRender();});
-  const cat=PED_CATS.find(x=>x[0]===pedCat), itens=cat?cat[2]:[];
+  const cat=PED_CATS.find(x=>x[0]===pedCat); const itens=(cat?cat[2].slice():[]).sort(function(a,b){return (pedido[b]>0?1:0)-(pedido[a]>0?1:0);});
   el('pedlist').innerHTML=itens.map(it=>{
     const q=pedido[it]||0, m=it.match(/^(.*?)\s*\(([^)]+)\)\s*$/), nome=m?m[1]:it, un=m?m[2]:'';
     const forn=pedFornecedor(it), pv=pedPrecoDe(it), sub=pedSubtotal(it);
@@ -795,7 +795,7 @@ if(el('pedauto')) el('pedauto').onclick=()=>{
   var _nom=[]; for(const it in d.itens){ const q=Math.max(0,Math.round(d.itens[it]||0)); if(q>0){ pedido[it]=q; n++; _nom.push(it.replace(/\s*\(.*\)$/,'')+' ×'+q); } }
   for(const c of PED_CATS){ if(c[2].some(x=>pedido[x]>0)){ pedCat=c[0]; break; } }
   pedRender();
-  if(n){ try{ var _li=el('pedlista'); if(_li){ var _b=[].slice.call(_li.querySelectorAll('*')).filter(function(e){return /×\s*\d/.test(e.textContent)&&e.children.length===0;})[0]; if(_b&&_b.scrollIntoView) setTimeout(function(){_b.scrollIntoView({block:'center',behavior:'smooth'});},120); } }catch(e){} } toast(n? ('✓ Preenchi: '+_nom.join(', ')+' 🐟') : 'Nada calculado ainda.');
+  if(n){ try{ var _li=el('pedlist'); var _row=_li&&_li.querySelector('.pedrow.sel'); if(_row&&_row.scrollIntoView) setTimeout(function(){ _row.scrollIntoView({block:'center',behavior:'smooth'}); },150); }catch(e){} } toast(n? ('✓ Preenchi: '+_nom.join(', ')+' 🐟') : 'Nada calculado ainda.');
 };
 window.mercadoPreencherPedido=function(itens){ try{
   if(!itens||typeof itens!=="object") return 0;
