@@ -154,7 +154,9 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
 .paghead{display:flex;align-items:center;justify-content:space-between;flex:none}
 .paghead h2{margin:0;font-size:20px}
 .pagx{border:none;background:#eef3f2;color:#49635d;width:36px;height:36px;border-radius:10px;font-size:15px;cursor:pointer;flex:none}
-.pagseg{display:flex;gap:8px;margin:10px 0;flex:none}
+.pagseg{display:flex;gap:8px;margin:10px 0;flex:none;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.pagseg button{flex:none}
+.pagsheet>[id^="painel-"]{flex:1 1 auto;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch}
 .pagseg button{flex:1;border:1.5px solid var(--line);background:#fff;color:#49635d;border-radius:11px;padding:10px 6px;font-family:var(--h);font-weight:800;font-size:13px;cursor:pointer}
 .pagseg button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
 .comof{margin:12px 0 0;border:1.5px solid #d6ebe3;background:linear-gradient(135deg,#f2fbf7,#eef7ff);border-radius:14px;padding:14px}
