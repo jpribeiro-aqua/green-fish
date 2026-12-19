@@ -797,6 +797,18 @@ if(el('pedauto')) el('pedauto').onclick=()=>{
   pedRender();
   if(n){ try{ var _li=el('pedlista'); if(_li){ var _b=[].slice.call(_li.querySelectorAll('*')).filter(function(e){return /×\s*\d/.test(e.textContent)&&e.children.length===0;})[0]; if(_b&&_b.scrollIntoView) setTimeout(function(){_b.scrollIntoView({block:'center',behavior:'smooth'});},120); } }catch(e){} } toast(n? ('✓ Preenchi: '+_nom.join(', ')+' 🐟') : 'Nada calculado ainda.');
 };
+window.mercadoPreencherPedido=function(itens){ try{
+  if(!itens||typeof itens!=="object") return 0;
+  var n=0, cat1=null;
+  for(var it in itens){ var q=Math.max(0,Math.round(itens[it]||0)); if(q>0 && PED_CATS.some(function(c){return c[2].indexOf(it)>=0;})){ pedido[it]=q; n++; if(!cat1){ for(var z=0;z<PED_CATS.length;z++){ if(PED_CATS[z][2].indexOf(it)>=0){ cat1=PED_CATS[z][0]; break; } } } } }
+  if(!n) return 0;
+  if(cat1) pedCat=cat1;
+  try{ el("pedov").classList.add("on"); }catch(e){}
+  try{ pedRender(); }catch(e){}
+  try{ pedAtualiza(); }catch(e){}
+  try{ var _nm=Object.keys(itens).filter(function(x){return itens[x]>0;}).map(function(x){return x.split(" (")[0]+" \u00d7"+Math.round(itens[x]);}); toast("\uD83D\uDED2 Do pedido da Gest\u00e3o: "+_nm.join(", ")); }catch(e){}
+  return n;
+}catch(e){ return 0; } };
 el('pedlimpar').onclick=()=>{ for(const k in pedido) delete pedido[k]; for(const k in pedPreco) delete pedPreco[k]; if(el('pedobs'))el('pedobs').value=''; pedToken=null; pedSalvo=false; el('pedov').classList.remove('on'); };
 el('pedov').onclick=(e)=>{ if(e.target===el('pedov')) el('pedov').classList.remove('on'); };
 function pedMontaItens(){ const o={}; for(const k in pedido){ if(pedido[k]>0) o[k]=pedido[k]; } return o; }
