@@ -182,6 +182,10 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
 .poloitem .pe{font-weight:800;color:#15514a}
 .poloitem .mu{color:#56756f;font-size:11.5px;margin-top:2px}
 #propmap{height:240px;border-radius:12px;overflow:hidden;margin:4px 0 10px;background:#eef3f2}
+.propstep{border:1px solid var(--line);border-radius:12px;padding:10px 11px;margin:0 0 8px;background:#fafdfc}
+.propstep-h{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:800;color:#15514a;margin:0 0 8px}
+.propstep-n{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:999px;background:#0ea371;color:#fff;font-size:12px;font-weight:800;flex:none}
+.prophint{font-size:11px;color:#6b857f;margin:6px 0 0;line-height:1.35}
 #cadmap{height:260px;border-radius:12px;overflow:hidden;margin:4px 0 10px;background:#eef3f2}
 .cadbtn{border:0;border-radius:9px;padding:8px 12px;font-family:var(--h);font-weight:800;font-size:12.5px;color:#fff;cursor:pointer}
 .cadin{border:1.5px solid var(--line);border-radius:9px;padding:7px 9px;font-size:13px;box-sizing:border-box}
@@ -355,27 +359,40 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
     <div id="painel-clusters"><div id="painelmap"></div><div class="cluslist" id="cluslist"></div></div>
     <div id="painel-funil" style="display:none"></div>
     <div id="painel-polos" style="display:none"></div>
-    <div id="painel-props" style="display:none">
-      <p style="font-size:12.5px;color:#49635d;margin:2px 0 8px">Prospecte propriedades (fazendas, pisciculturas, agropecuárias) por município ou perto de você. <span id="propcount" style="font-weight:800;color:#15514a"></span></p>
-      <div id="propform" style="margin:0 0 6px">
-        <div style="font-size:11.5px;color:#6b857f;font-weight:700;margin:0 0 3px">De onde buscar (ponto de referência)</div>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px">
+        <div id="painel-props" style="display:none">
+      <p style="font-size:12.5px;color:#49635d;margin:2px 0 10px">Ache propriedades e clientes (fazendas, pisciculturas, agropecuárias) perto de um ponto e salve no seu Cadastro. <span id="propcount" style="font-weight:800;color:#15514a"></span></p>
+      <div class="propstep">
+        <div class="propstep-h"><span class="propstep-n">1</span> De onde buscar</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
           <button type="button" id="propmeu" class="cadbtn" style="background:#0e3b36">📍 Minha propriedade</button>
           <input id="propmun" placeholder="ou um município (ex.: Chapadinha MA)" style="flex:1;min-width:150px;border:1.5px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px">
           <label style="display:flex;align-items:center;gap:4px;font-size:12px;color:#49635d">Raio<input id="propraio" type="number" min="1" max="150" value="30" title="Raio em km" style="width:56px;border:1.5px solid var(--line);border-radius:9px;padding:8px;font-size:13px">km</label>
         </div>
-        <div style="font-size:11.5px;color:#6b857f;font-weight:700;margin:0 0 3px">O que buscar</div>
-        <div id="proptipos" style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px">
+        <div id="propref" class="prophint" style="color:#15514a;font-weight:700"></div>
+      </div>
+      <div class="propstep">
+        <div class="propstep-h"><span class="propstep-n">2</span> O que buscar</div>
+        <div id="proptipos" style="display:flex;flex-wrap:wrap;gap:5px">
           <button type="button" class="cadchip on" data-t="aqua">🐟 Aquicultura</button>
           <button type="button" class="cadchip on" data-t="agro">🌾 Ração/Agro</button>
           <button type="button" class="cadchip on" data-t="faz">🐄 Fazenda</button>
           <button type="button" class="cadchip on" data-t="pet">🐾 Pet/insumos</button>
         </div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          <span id="propref" style="font-size:12px;color:#15514a;font-weight:700;flex:1;min-width:120px"></span>
-          <button id="propbuscar" style="border:none;border-radius:9px;padding:9px 16px;font-family:var(--h);font-weight:800;font-size:13px;color:#fff;background:linear-gradient(135deg,#6d28d9,#0ea371);cursor:pointer">🔎 Prospectar</button>
-        </div>
+        <div class="prophint">Toque pra ligar/desligar — busca esses tipos no OpenStreetMap.</div>
       </div>
+      <div class="propstep">
+        <div class="propstep-h"><span class="propstep-n">3</span> Buscar</div>
+        <button id="propbuscar" style="width:100%;border:none;border-radius:9px;padding:11px 16px;font-family:var(--h);font-weight:800;font-size:14px;color:#fff;background:linear-gradient(135deg,#6d28d9,#0ea371);cursor:pointer">🔎 Prospectar agora</button>
+        <div id="propstatus" style="font-size:12px;color:#56756f;margin:8px 0 0"></div>
+      </div>
+      <div class="propstep">
+        <div class="propstep-h"><span class="propstep-n">4</span> Resultados <span class="prophint" style="margin:0;font-weight:600">· aparecem no mapa e na lista, e já vão pra Rota</span></div>
+        <div id="proptools" style="display:none;gap:6px;flex-wrap:wrap;margin:0 0 8px"><button id="proplimpar" class="cadbtn" style="background:#b45309">🧹 Limpar pontos</button><button id="propfix" class="cadbtn" style="background:#334155">🧯 Remover errados</button></div>
+        <div id="proplimpbox" style="display:none;border:1px solid #fed7aa;background:#fff7ed;border-radius:10px;padding:10px;margin:0 0 8px"></div>
+        <div id="propmap"></div>
+        <div class="cluslist" id="proplist"></div>
+      </div>
+    </div>
     <div id="painel-rota" style="display:none">
       <p style="font-size:12.5px;color:#49635d;margin:2px 0 8px">Monte a <b>rota da compra</b>: escolha a partida (ex.: fábrica) e a chegada (ex.: sua propriedade), some os produtores que aderem e veja o <b>custo-benefício</b>.</p>
       <div id="rotactrl"></div>
