@@ -1301,13 +1301,14 @@ function addLayersControl(id,getMap){ var m=getMap&&getMap(); if(!m||!window.L||
   ruas.addTo(m);
   var sigef=sigefWms();
   var carGroup=L.layerGroup(); var carUf={uf:null};
+  var sigefLocal=L.layerGroup(); var sigefLocalDone=false;
   function carSync(){ if(!m.hasLayer(carGroup)) return; var c=m.getCenter(); var uf=ufFromLatLng(c.lat,c.lng); if(uf&&uf!==carUf.uf){ carGroup.clearLayers(); carWms(uf).addTo(carGroup); carUf.uf=uf; } }
   var legend=makeLegend(); legend.addTo(m);
-  m.on('overlayadd',function(e){ if(e.layer===carGroup){ carUf.uf=null; carSync(); legend.set('car',true); } else if(e.layer===sigef){ legend.set('sigef',true); } });
+  m.on('overlayadd',function(e){ if(e.layer===carGroup){ carUf.uf=null; carSync(); legend.set('car',true); } else if(e.layer===sigef){ legend.set('sigef',true); } else if(e.layer===sigefLocal){ if(!sigefLocalDone){ sigefLocalDone=true; toast('\uD83D\uDCCD Carregando base SIGEF (Chapadinha)\u2026'); fetch('data/sigef_chapadinha.geojson').then(function(r){return r.json();}).then(function(gj){ (gj.features||[]).forEach(function(f){ var c=f.geometry&&f.geometry.coordinates; if(!c) return; var pr=f.properties||{}; L.circleMarker([c[1],c[0]],{radius:3,color:'#7c3aed',weight:1,fillColor:'#7c3aed',fillOpacity:.55}).addTo(sigefLocal).bindPopup('<b>'+esc(pr.n||'(sem nome)')+'</b>'+(pr.a?('<br>'+pr.a+' ha'):'')+(pr.m?('<br>Matr. '+esc(String(pr.m))):'')+(pr.t?('<br><small>'+esc(pr.t)+'</small>'):'')); }); toast('\uD83D\uDCCD '+((gj.features||[]).length)+' parcelas SIGEF de Chapadinha'); }).catch(function(){ toast('N\u00e3o consegui carregar a base local'); sigefLocalDone=false; }); } } });
   m.on('overlayremove',function(e){ if(e.layer===carGroup){ legend.set('car',false); } else if(e.layer===sigef){ legend.set('sigef',false); } });
   m.on('moveend',carSync);
   var bases={}; bases['🗺️ Ruas']=ruas; bases['🛰️ Satélite']=sat; bases['⛰️ Topográfico']=topo;
-  var ov={}; ov['🟧 Imóveis (CAR)']=carGroup; ov['🟦 Certificados (SIGEF)']=sigef;
+  var ov={}; ov['🟧 Imóveis (CAR)']=carGroup; ov['🟦 Certificados (SIGEF)']=sigef; ov['📍 SIGEF Chapadinha']=sigefLocal;
   L.control.layers(bases,ov,{collapsed:true,position:'bottomleft'}).addTo(m);
   if(host && ['painelmap','propmap','polmap','cadmap','rotamap'].indexOf(id)>=0){ var pb=document.createElement('button'); pb.type='button'; pb.className='mapprosp'; pb.innerHTML='🛰️'; pb.title='Prospectar imóveis rurais nesta área (CAR/SIGEF)'; pb.onclick=function(ev){ ev.preventDefault(); ev.stopPropagation(); prospAquiMapa(m,pb); }; host.appendChild(pb); var rb=document.createElement('button'); rb.type='button'; rb.className='maprem'; rb.innerHTML='\uD83D\uDDD1\uFE0F'; rb.title='Remover pontos prospectados'; rb.onclick=function(ev){ ev.preventDefault(); ev.stopPropagation(); var ps=lerProspRural(); if(!ps.length){ toast('N\u00e3o h\u00e1 pontos prospectados'); return; } if(window.confirm('Remover todos os '+ps.length+' pontos prospectados (im\u00f3veis/OSM/Google)? Seu Cadastro n\u00e3o \u00e9 afetado.')){ propWipeRural(); toast('\uD83E\uDDF9 Pontos prospectados removidos'); try{ painelRender(); }catch(e){} } }; host.appendChild(rb); }
 }
