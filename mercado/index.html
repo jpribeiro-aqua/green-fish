@@ -182,6 +182,8 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
 .poloitem .pe{font-weight:800;color:#15514a}
 .poloitem .mu{color:#56756f;font-size:11.5px;margin-top:2px}
 #propmap{height:240px;border-radius:12px;overflow:hidden;margin:4px 0 10px;background:#eef3f2}
+#polmap{height:200px;border-radius:12px;overflow:hidden;margin:4px 0 10px;background:#eef3f2}
+.polprospbox{border:1px solid var(--line);border-radius:10px;background:#f6fbfa;padding:9px;margin:7px 0 0}
 .propstep{border:1px solid var(--line);border-radius:12px;padding:10px 11px;margin:0 0 8px;background:#fafdfc}
 .propstep-h{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:800;color:#15514a;margin:0 0 8px}
 .propstep-n{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:999px;background:#0ea371;color:#fff;font-size:12px;font-weight:800;flex:none}
@@ -913,13 +915,13 @@ if(el('pagbtn')) el('pagbtn').onclick=abrirPagamentos;
 let painelMap=null, painelLayer=null, painelSeg='clusters', painelPedidos=[];
 let propMap=null, propLayer=null;
 const POLOS_BR=[
- {n:1,uf:'Maranhão (base)',mu:'Chapadinha, Vargem Grande, Anapurus, Mata Roma, Médio Mearim',t:'59,6 mil t · começar aqui',q:'Chapadinha MA',hot:true},
- {n:2,uf:'Ceará',mu:'Baixo Jaguaribe / Castanhão',t:'tanque-rede em açudes',q:'Jaguaruana CE'},
- {n:3,uf:'Bahia / Pernambuco',mu:'Vale do São Francisco (Xingó, Petrolina–Juazeiro)',t:'tanque-rede',q:'Petrolina PE'},
- {n:4,uf:'Paraná',mu:'Oeste: Toledo, Cascavel',t:'273 mil t · maior polo',q:'Toledo PR'},
- {n:5,uf:'São Paulo',mu:'Noroeste: Ilha Solteira',t:'94 mil t',q:'Ilha Solteira SP'},
- {n:6,uf:'Minas Gerais',mu:'Triângulo e reservatórios',t:'78 mil t',q:'Uberlândia MG'},
- {n:7,uf:'Santa Catarina',mu:'Oeste catarinense',t:'63 mil t',q:'Chapecó SC'}
+ {n:1,uf:'Maranhão (base)',mu:'Chapadinha, Vargem Grande, Anapurus, Mata Roma, Médio Mearim',t:'59,6 mil t · começar aqui',q:'Chapadinha MA',lat:-3.742,lng:-43.360,hot:true},
+ {n:2,uf:'Ceará',mu:'Baixo Jaguaribe / Castanhão',t:'tanque-rede em açudes',q:'Jaguaruana CE',lat:-4.834,lng:-37.781},
+ {n:3,uf:'Bahia / Pernambuco',mu:'Vale do São Francisco (Xingó, Petrolina–Juazeiro)',t:'tanque-rede',q:'Petrolina PE',lat:-9.389,lng:-40.502},
+ {n:4,uf:'Paraná',mu:'Oeste: Toledo, Cascavel',t:'273 mil t · maior polo',q:'Toledo PR',lat:-24.713,lng:-53.743},
+ {n:5,uf:'São Paulo',mu:'Noroeste: Ilha Solteira',t:'94 mil t',q:'Ilha Solteira SP',lat:-20.432,lng:-51.342},
+ {n:6,uf:'Minas Gerais',mu:'Triângulo e reservatórios',t:'78 mil t',q:'Uberlândia MG',lat:-18.919,lng:-48.277},
+ {n:7,uf:'Santa Catarina',mu:'Oeste catarinense',t:'63 mil t',q:'Chapecó SC',lat:-27.096,lng:-52.618}
 ];
 function painelPontos(){ const pts=[]; if(myLoc) pts.push({lat:myLoc.lat,lng:myLoc.lng,tipo:'eu'}); grupos.forEach(g=>{ if(g.lat!=null&&g.lng!=null) pts.push({lat:g.lat,lng:g.lng,tipo:'compra'}); }); parts.forEach(p=>{ if(p.lat!=null&&p.lng!=null) pts.push({lat:p.lat,lng:p.lng,tipo:'part'}); }); return pts; }
 function clusterizar(pts,raio){ const cl=[]; pts.forEach(p=>{ let found=null; for(const c of cl){ if(km(c.lat,c.lng,p.lat,p.lng)<=raio){ found=c; break; } } if(found){ found.lat=(found.lat*found.n+p.lat)/(found.n+1); found.lng=(found.lng*found.n+p.lng)/(found.n+1); found.n++; found.pts.push(p); } else cl.push({lat:p.lat,lng:p.lng,n:1,pts:[p]}); }); return cl.sort((a,b)=>b.n-a.n); }
@@ -1214,35 +1216,130 @@ function addMapZoom(id, getMap){ var host=el(id); if(!host || host.querySelector
 function rotaDraw(){ var s=rotaSeq(), host=el('rotamap'); if(!window.L||!host){ if(host)host.style.display='none'; return; } if(!rotaMap){ rotaMap=L.map('rotamap',{zoomControl:false,attributionControl:false}).setView([myLoc?myLoc.lat:-5.5,myLoc?myLoc.lng:-37],5); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(rotaMap); rotaLayer=L.layerGroup().addTo(rotaMap); addMapZoom('rotamap',function(){return rotaMap;}); } setTimeout(function(){ try{ rotaMap.invalidateSize(); }catch(e){} },90); var sig=s.full.map(function(p){return p.id;}).join('>'); if(sig!==rotaSig){ rotaSig=sig; rotaRoadKm=null; rotaRoadGeo=null; } rotaMapRender(s); if(s.full.length>1 && rotaRoadKm==null && !rotaRoadBusy) rotaFetchRoad(s,sig); }
 async function rotaFetchRoad(s,sig){ rotaRoadBusy=true; try{ var coords=s.full.map(function(p){return p.lng+','+p.lat;}).join(';'); var r=await fetch('https://router.project-osrm.org/route/v1/driving/'+coords+'?overview=full&geometries=geojson'); if(r.ok){ var j=await r.json(); if(j&&j.routes&&j.routes[0]&&sig===rotaSig){ rotaRoadKm=j.routes[0].distance/1000; rotaRoadGeo=j.routes[0].geometry.coordinates; if(el('painel-rota')&&el('painel-rota').style.display!=='none') painelRota(); } } }catch(e){} finally{ rotaRoadBusy=false; } }
 function wireRota(){ var rpb=el('rotaprospbtn'); if(rpb) rpb.onclick=rotaProspClick; var au=el('rotaauto'); if(au)au.onchange=function(){ rotaAuto=this.checked; rotaSave(); painelRota(); }; var b=el('rotafabbtn'); if(b)b.onclick=rotaAddFab; var fm=el('rotafabmun'); if(fm)fm.onkeydown=function(e){ if(e.key==='Enter')rotaAddFab(); }; var tr=el('rotafabtrocar'); if(tr)tr.onclick=function(){ rotaFab=null; if(rotaA==='fab')rotaA='base'; if(rotaB==='fab')rotaB='base'; rotaSave(); painelRota(); }; var sa=el('rotaA'); if(sa)sa.onchange=function(){ rotaA=this.value; rotaSave(); painelRota(); }; var sb2=el('rotaB'); if(sb2)sb2.onchange=function(){ rotaB=this.value; rotaSave(); painelRota(); }; var ap=el('rotaAddParada'); if(ap)ap.onchange=function(){ var v=this.value; if(v&&rotaParadas.indexOf(v)<0){ rotaParadas.push(v); rotaSave(); painelRota(); } }; document.querySelectorAll('#painel-rota .rotaparadax').forEach(function(x){ x.onclick=function(){ var id=this.getAttribute('data-pid'); rotaParadas=rotaParadas.filter(function(p){return p!==id;}); rotaSave(); painelRota(); }; }); document.querySelectorAll('#painel-rota .rotacusto').forEach(function(x){ x.onchange=function(){ var k=this.getAttribute('data-k'), val=parseFloat(String(this.value).replace(',','.')); if(!isNaN(val))rotaCusto[k]=val; rotaSave(); painelRota(); }; }); }
+const OVERPASS_EPS=['https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass.openstreetmap.ru/api/interpreter','https://overpass-api.de/api/interpreter'];
+async function geocodeMun(txt){ try{ var g=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q='+encodeURIComponent(txt),{headers:{'Accept':'application/json'}}).then(function(r){return r.ok?r.json():[];}); if(g&&g[0]) return {lat:+g[0].lat,lng:+g[0].lon}; }catch(e){} return null; }
+async function overpassProsp(lat,lng,raioKm,tipos,centro){
+  var partes=[]; (tipos||[]).forEach(function(k){ if(PTIPO_Q[k]) partes=partes.concat(PTIPO_Q[k]); }); if(!partes.length) return {err:'tipos'};
+  var R=Math.round(raioKm*1000);
+  var q='[out:json][timeout:25];('+partes.map(function(p){return p+'(around:'+R+','+lat+','+lng+');';}).join('')+');out center tags 300;';
+  var data=null;
+  for(var pass=0; pass<2 && !data; pass++){ if(pass>0) await new Promise(function(res){setTimeout(res,1500);}); for(var ei=0; ei<OVERPASS_EPS.length; ei++){ try{ var ctl=new AbortController(); var tmo=setTimeout(function(){try{ctl.abort();}catch(_){}} ,15000); var r=await fetch(OVERPASS_EPS[ei],{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q),signal:ctl.signal}); clearTimeout(tmo); if(!r.ok) continue; var j=await r.json(); if(j&&j.remark) continue; if(j){ data=j; break; } }catch(e){} } }
+  if(!data) return {err:'busy'};
+  var els=(data&&data.elements)||[];
+  var novos=els.map(function(e){ var t=e.tags||{}; var la=(e.lat!=null)?e.lat:(e.center&&e.center.lat), lo=(e.lon!=null)?e.lon:(e.center&&e.center.lon); if(la==null||lo==null) return null; var atv=(t.aquaculture||t.landuse==='aquaculture')?'Aquicultura':(t.shop==='agrarian'||t.shop==='farm')?'Agropecu\u00e1ria/ra\u00e7\u00e3o':(t.shop==='pet')?'Pet/insumos':(t.landuse==='farmyard'||t.place==='farm')?'Fazenda':(t.shop||t.landuse||t.place||''); return {nome:t.name||t.brand||t.operator||'(sem nome)',lat:la,lon:lo,mun:[t['addr:city'],t['addr:state']].filter(Boolean).join(' - ')||centro||'',atv:atv,fonte:'OSM',end:[t['addr:street'],t['addr:housenumber']].filter(Boolean).join(', '),tel:String(t.phone||t['contact:phone']||t['contact:whatsapp']||'').replace(/[^0-9]/g,''),osm:e.type+'/'+e.id}; }).filter(Boolean);
+  var Rr={}; try{ Rr=JSON.parse(localStorage.getItem('greenfish-rural')||'{}')||{}; }catch(e){ Rr={}; } if(!Array.isArray(Rr.itens)) Rr.itens=[];
+  var vistos={}; Rr.itens.forEach(function(x){ if(x.osm) vistos[x.osm]=1; }); var add=0;
+  novos.forEach(function(n){ if(n.osm&&vistos[n.osm]) return; if(n.osm) vistos[n.osm]=1; Rr.itens.push(n); add++; });
+  Rr.quando=new Date().toISOString();
+  try{ localStorage.setItem('greenfish-rural',JSON.stringify(Rr)); }catch(e){ try{ Rr.itens=Rr.itens.slice(0,1200); localStorage.setItem('greenfish-rural',JSON.stringify(Rr)); }catch(_){} }
+  return {add:add,found:novos.length,total:Rr.itens.length};
+}
 const POL_ST=[['A fazer','#9ca3af','#f3f4f6'],['Prospectando','#2563eb','#eff6ff'],['Ativo','#0ea371','#ecfdf5']];
-let polEstado=null;
-function polLoad(){ if(polEstado) return; try{ polEstado=JSON.parse(localStorage.getItem('greenfish-polos')||'null'); }catch(e){ polEstado=null; } if(!polEstado){ polEstado={st:{'1':1},nota:{}}; polSave(); } if(!polEstado.st)polEstado.st={}; if(!polEstado.nota)polEstado.nota={}; }
+let polEstado=null, polMap=null, polLayer=null;
+let polProspOpen=null, polAddOpen=false, polProspSel={}, polProspRaio={}, polEditId=null;
+function polLoad(){ if(polEstado) return; try{ polEstado=JSON.parse(localStorage.getItem('greenfish-polos')||'null'); }catch(e){ polEstado=null; } if(!polEstado){ polEstado={st:{'1':1},nota:{},custom:[]}; polSave(); } if(!polEstado.st)polEstado.st={}; if(!polEstado.nota)polEstado.nota={}; if(!Array.isArray(polEstado.custom))polEstado.custom=[]; }
 function polSave(){ try{ localStorage.setItem('greenfish-polos',JSON.stringify(polEstado)); }catch(e){} }
 function polStIdx(n){ var v=polEstado.st[n]; return (v==null?0:v)|0; }
+function polAll(){ polLoad(); var cust=(polEstado.custom||[]).map(function(c){ return {n:c.n,uf:c.uf,mu:c.mu||'',t:c.t||'',q:c.q||'',lat:c.lat,lng:c.lng,custom:true}; }); return POLOS_BR.concat(cust); }
+function polById(n){ return polAll().filter(function(p){ return String(p.n)===String(n); })[0]||null; }
+function polSelOf(n){ if(!polProspSel[n]) polProspSel[n]={aqua:true,agro:true,faz:true,pet:true}; return polProspSel[n]; }
+function polRaioOf(n){ return polProspRaio[n]!=null?polProspRaio[n]:30; }
 function painelPolos(){
   polLoad();
+  var all=polAll();
   var ativos=0, prosp=0;
-  POLOS_BR.forEach(function(p){ var i=polStIdx(p.n); if(i===2)ativos++; else if(i===1)prosp++; });
-  var segs='<div style="display:flex;gap:3px;margin:6px 0 10px">'+POLOS_BR.map(function(p){ return '<span style="flex:1;height:7px;border-radius:4px;background:'+POL_ST[polStIdx(p.n)][1]+'"></span>'; }).join('')+'</div>';
-  var resumo='<div style="font-size:13px;font-weight:800;color:#15514a;margin-top:2px">'+ativos+' de '+POLOS_BR.length+' polos ativos'+(prosp?' · '+prosp+' prospectando':'')+'</div>';
-  var cards=POLOS_BR.map(function(p){ var i=polStIdx(p.n); var st=POL_ST[i]; var nota=polEstado.nota[p.n]||'';
+  all.forEach(function(p){ var i=polStIdx(p.n); if(i===2)ativos++; else if(i===1)prosp++; });
+  var segs='<div style="display:flex;gap:3px;margin:6px 0 10px">'+all.map(function(p){ return '<span style="flex:1;height:7px;border-radius:4px;background:'+POL_ST[polStIdx(p.n)][1]+'"></span>'; }).join('')+'</div>';
+  var resumo='<div style="font-size:13px;font-weight:800;color:#15514a;margin-top:2px">'+ativos+' de '+all.length+' polos ativos'+(prosp?' \u00b7 '+prosp+' prospectando':'')+'</div>';
+  var tdef=[['aqua','\uD83D\uDC1F Aqui'],['agro','\uD83C\uDF3E Agro'],['faz','\uD83D\uDC04 Faz.'],['pet','\uD83D\uDC3E Pet']];
+  var cards=all.map(function(p){ var i=polStIdx(p.n); var st=POL_ST[i]; var nota=polEstado.nota[p.n]||''; var open=String(polProspOpen)===String(p.n);
+    var box='';
+    if(open){ var sel=polSelOf(p.n); var raio=polRaioOf(p.n);
+      box='<div class="polprospbox">'
+        +'<div style="font-size:11px;color:#6b857f;font-weight:700;margin:0 0 4px">O que buscar</div>'
+        +'<div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px">'+tdef.map(function(td){ return '<button type="button" class="cadchip pol-chip'+(sel[td[0]]?' on':'')+'" data-n="'+p.n+'" data-t="'+td[0]+'">'+td[1]+'</button>'; }).join('')+'</div>'
+        +'<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">'
+        +'<label style="display:flex;align-items:center;gap:4px;font-size:12px;color:#49635d">Raio<input class="pol-raio" data-n="'+p.n+'" type="number" min="1" max="150" value="'+raio+'" style="width:52px;border:1.5px solid var(--line);border-radius:8px;padding:6px;font-size:13px">km</label>'
+        +'<button type="button" class="pol-dobuscar" data-n="'+p.n+'" style="flex:1;min-width:120px;border:0;border-radius:8px;padding:9px;font-size:12.5px;font-weight:800;color:#fff;background:linear-gradient(135deg,#6d28d9,#0ea371);cursor:pointer">\uD83D\uDD0E Buscar aqui</button>'
+        +'</div>'
+        +'<div class="pol-status" data-n="'+p.n+'" style="font-size:12px;color:#56756f;margin:6px 0 0"></div>'
+        +'</div>';
+    }
+    var acts='<button type="button" class="pol-prosptoggle" data-n="'+p.n+'" style="flex:1;border:0;border-radius:8px;padding:7px;font-size:12.5px;font-weight:800;color:#fff;background:'+(open?'#334155':'linear-gradient(135deg,#6d28d9,#0ea371)')+';cursor:pointer">\uD83D\uDD0E Prospectar '+(open?'\u25B4':'\u25BE')+'</button>'
+      +'<button type="button" class="pol-rota" data-n="'+p.n+'" style="flex:none;border:1px solid #cbd5d1;border-radius:8px;padding:7px 10px;font-size:12.5px;font-weight:700;color:#15514a;background:#fff;cursor:pointer">\uD83D\uDE9A Rota</button>';
+    if(p.custom) acts+='<button type="button" class="pol-edit" data-n="'+p.n+'" title="Editar" style="flex:none;border:1px solid #cbd5d1;border-radius:8px;padding:7px 9px;font-size:12.5px;background:#fff;cursor:pointer">\u270F\uFE0F</button><button type="button" class="pol-del" data-n="'+p.n+'" title="Remover" style="flex:none;border:1px solid #fecaca;border-radius:8px;padding:7px 9px;font-size:12.5px;background:#fff;cursor:pointer">\uD83D\uDDD1\uFE0F</button>';
     return '<div class="poloitem'+(p.hot?' hot':'')+'" style="display:block">'
       +'<div style="display:flex;align-items:flex-start;gap:8px">'
-      +'<div style="flex:1"><div class="pe">'+p.n+'. '+esc(p.uf)+'</div><div class="mu">'+esc(p.mu)+' — '+esc(p.t)+'</div></div>'
-      +'<button class="pol-st" data-n="'+p.n+'" style="flex:none;border:0;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:800;cursor:pointer;color:'+st[1]+';background:'+st[2]+';white-space:nowrap">'+st[0]+'</button></div>'+'<div style="display:flex;gap:6px;margin:7px 0 0"><button class="pol-prosp" data-n="'+p.n+'" style="flex:1;border:0;border-radius:8px;padding:7px;font-size:12.5px;font-weight:800;color:#fff;background:linear-gradient(135deg,#6d28d9,#0ea371);cursor:pointer">🔎 Ver propriedades</button><button class="pol-rota" data-n="'+p.n+'" style="flex:none;border:1px solid #cbd5d1;border-radius:8px;padding:7px 10px;font-size:12.5px;font-weight:700;color:#15514a;background:#fff;cursor:pointer">🚚 Rota</button></div>'
-      +'<input class="pol-nota" data-n="'+p.n+'" value="'+esc(nota)+'" placeholder="Próximo passo…" style="width:100%;box-sizing:border-box;margin-top:6px;border:0;border-top:1px solid #eef1f0;font-size:12px;color:#56756f;padding:5px 0 1px">'
+      +'<div style="flex:1"><div class="pe">'+esc(String(p.n))+'. '+esc(p.uf)+(p.custom?' <span style="font-size:10px;color:#6d28d9;font-weight:700">(seu)</span>':'')+'</div><div class="mu">'+esc(p.mu)+(p.t?' \u2014 '+esc(p.t):'')+'</div></div>'
+      +'<button class="pol-st" data-n="'+p.n+'" style="flex:none;border:0;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:800;cursor:pointer;color:'+st[1]+';background:'+st[2]+';white-space:nowrap">'+st[0]+'</button></div>'
+      +'<div style="display:flex;gap:6px;margin:7px 0 0">'+acts+'</div>'
+      +box
+      +'<input class="pol-nota" data-n="'+p.n+'" value="'+esc(nota)+'" placeholder="Pr\u00f3ximo passo\u2026" style="width:100%;box-sizing:border-box;margin-top:6px;border:0;border-top:1px solid #eef1f0;font-size:12px;color:#56756f;padding:5px 0 1px">'
       +'</div>';
   }).join('');
-  el('painel-polos').innerHTML='<p style="font-size:12.5px;color:#49635d;margin:2px 0 4px">Cada polo é um atalho: toque em 🔎 Ver propriedades pra achar as fazendas e pisciculturas dele no mapa (e o que produzem), e em 🚚 Rota pra montar a compra. O status (toque pra avançar) marca seu progresso. Comece pelo Maranhão.</p>'+resumo+segs+cards;
+  var addform='';
+  if(polAddOpen){ addform='<div class="polprospbox" style="margin-top:4px">'
+    +'<div style="font-size:12px;font-weight:800;color:#15514a;margin:0 0 6px">'+(polEditId?'Editar polo':'Novo polo')+'</div>'
+    +'<input id="pol-newuf" placeholder="Nome do polo (ex.: Oeste Baiano)" style="width:100%;box-sizing:border-box;margin:0 0 6px;border:1.5px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px">'
+    +'<input id="pol-newmun" placeholder="Munic\u00edpio base (ex.: Barreiras BA)" style="width:100%;box-sizing:border-box;margin:0 0 6px;border:1.5px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px">'
+    +'<input id="pol-newt" placeholder="Nota curta (opcional)" style="width:100%;box-sizing:border-box;margin:0 0 6px;border:1.5px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px">'
+    +'<div style="display:flex;gap:6px"><button id="pol-newsave" class="cadbtn" style="background:#0e7a55;flex:1">\uD83D\uDCBE Salvar polo</button><button id="pol-newcancel" class="cadbtn" style="background:#6b7280">Cancelar</button></div>'
+    +'<div id="pol-addstatus" style="font-size:12px;color:#56756f;margin:6px 0 0"></div>'
+    +'</div>';
+  } else {
+    addform='<button id="pol-addtoggle" class="cadbtn" style="background:#0e3b36;margin-top:6px">\u2795 Adicionar polo</button>';
+  }
+  el('painel-polos').innerHTML='<p style="font-size:12.5px;color:#49635d;margin:2px 0 6px">Cada polo \u00e9 um atalho pra prospectar. Toque num pino do mapa ou em <b>\uD83D\uDD0E Prospectar</b> pra achar fazendas e pisciculturas ali (escolha tipos e raio), <b>\uD83D\uDE9A Rota</b> pra montar a compra com o polo como origem, e no status pra marcar seu progresso.</p>'
+    +'<div id="polmap"></div>'+resumo+segs+cards+addform;
+  polMapRender(all);
   wirePolos();
 }
-function polProspectar(n){ var p=POLOS_BR.filter(function(x){return String(x.n)===String(n);})[0]; if(!p)return; if(el('propmun'))el('propmun').value=p.q||''; painelTab('props'); if(typeof prospectarProps==='function') prospectarProps(); }
-function polIrRota(n){ painelTab('rota'); }
+function polMapRender(all){ var host=el('polmap'); if(!host) return; if(!window.L){ host.style.display='none'; return; } host.style.display='block';
+  if(!polMap){ polMap=L.map('polmap',{zoomControl:false,attributionControl:false}).setView([-10,-50],3.4); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(polMap); polLayer=L.layerGroup().addTo(polMap); addMapZoom('polmap',function(){return polMap;});
+    polMap.on('popupopen',function(e){ var node=e.popup&&e.popup._contentNode; if(!node) return; var bp=node.querySelector('.polpop-prosp'); if(bp) bp.onclick=function(){ var n=this.getAttribute('data-n'); polMap.closePopup(); polProspOpen=n; painelPolos(); polDoBuscar(n); }; var br=node.querySelector('.polpop-rota'); if(br) br.onclick=function(){ polToRota(this.getAttribute('data-n')); }; });
+  }
+  setTimeout(function(){ try{ polMap.invalidateSize(); }catch(e){} },90);
+  polLayer.clearLayers(); var bounds=[];
+  all.forEach(function(p){ if(p.lat==null||p.lng==null) return; var col=POL_ST[polStIdx(p.n)][1]; var html='<div style="background:'+col+';color:#fff;border:2px solid #fff;border-radius:50%;width:16px;height:16px;box-shadow:0 1px 4px rgba(0,0,0,.35)"></div>';
+    var pop='<div style="min-width:150px"><b>'+esc(String(p.n))+'. '+esc(p.uf)+'</b><br><small>'+esc(p.mu)+'</small><div style="display:flex;gap:5px;margin-top:7px"><button class="polpop-prosp" data-n="'+p.n+'" style="flex:1;border:0;border-radius:7px;padding:6px;font-size:12px;font-weight:800;color:#fff;background:linear-gradient(135deg,#6d28d9,#0ea371);cursor:pointer">\uD83D\uDD0E Prospectar</button><button class="polpop-rota" data-n="'+p.n+'" style="flex:none;border:1px solid #cbd5d1;border-radius:7px;padding:6px 8px;font-size:12px;font-weight:700;color:#15514a;background:#fff;cursor:pointer">\uD83D\uDE9A</button></div></div>';
+    L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',html:html,iconSize:[16,16],iconAnchor:[8,8]})}).addTo(polLayer).bindPopup(pop); bounds.push([p.lat,p.lng]); });
+  if(bounds.length){ try{ polMap.fitBounds(bounds,{padding:[28,28],maxZoom:6}); }catch(e){} }
+}
+async function polDoBuscar(n){ var p=polById(n); if(!p){ return; } if(p.lat==null||p.lng==null){ toast('Esse polo n\u00e3o tem localiza\u00e7\u00e3o'); return; }
+  var sel=polSelOf(n); var tipos=[]; for(var k in sel){ if(sel[k]) tipos.push(k); } if(!tipos.length){ var st0=el('painel-polos').querySelector('.pol-status[data-n="'+n+'"]'); if(st0) st0.textContent='Escolha ao menos um tipo.'; else toast('Escolha ao menos um tipo'); return; }
+  var raio=Math.max(1,Math.min(150, parseFloat(polRaioOf(n))||30));
+  function setst(t){ var s=el('painel-polos')?el('painel-polos').querySelector('.pol-status[data-n="'+n+'"]'):null; if(s) s.textContent=t; }
+  setst('Buscando no OpenStreetMap num raio de '+raio+' km\u2026'); toast('\uD83D\uDD0E Prospectando '+esc(p.uf)+'\u2026');
+  var res=await overpassProsp(p.lat,p.lng,raio,tipos,p.q||p.uf);
+  if(res.err==='tipos'){ setst('Escolha ao menos um tipo.'); return; }
+  if(res.err==='busy'){ setst('Servidores do OSM ocupados agora \u2014 tente de novo em instantes.'); return; }
+  if(polStIdx(n)===0){ polEstado.st[n]=1; polSave(); }
+  setst(res.found? (res.add+' nova(s) de '+res.found+' encontrada(s) \u00b7 total geral '+res.total+'. Veja em Propriedades e Rota.') : 'Nada mapeado no OSM nessa \u00e1rea. Tente um raio maior.');
+  toast(res.found? ('\u2713 '+res.add+' nova(s) salva(s)'):'Nada novo encontrado aqui');
+  try{ if(el('painel-props')) {/* keep props fresh when user switches */} }catch(e){}
+}
+function polToRota(n){ var p=polById(n); if(!p){ return; } if(p.lat==null||p.lng==null){ toast('Esse polo n\u00e3o tem localiza\u00e7\u00e3o'); return; } rotaFab={nome:'Polo '+(p.uf||''),lat:p.lat,lng:p.lng}; rotaA='fab'; if(rotaB==='fab')rotaB='base'; try{ rotaSave(); }catch(e){} toast('\uD83D\uDE9A '+esc(p.uf)+' definido como origem da rota'); painelTab('rota'); }
+async function polAddSave(){ var uf=((el('pol-newuf')&&el('pol-newuf').value)||'').trim(); var mun=((el('pol-newmun')&&el('pol-newmun').value)||'').trim(); var t=((el('pol-newt')&&el('pol-newt').value)||'').trim(); var stx=el('pol-addstatus'); function ss(x){ if(stx)stx.textContent=x; }
+  if(!uf){ ss('Escreva um nome pro polo.'); return; } if(!mun){ ss('Escreva o munic\u00edpio base.'); return; }
+  ss('Localizando '+mun+'\u2026'); var g=await geocodeMun(mun); if(!g){ ss('N\u00e3o achei esse munic\u00edpio. Confira o nome (ex.: Barreiras BA).'); return; }
+  if(polEditId){ polEstado.custom=(polEstado.custom||[]).filter(function(c){ return String(c.n)!==String(polEditId); }); polEditId=null; }
+  var id='c'+Date.now(); polEstado.custom=polEstado.custom||[]; polEstado.custom.push({n:id,uf:uf,mu:mun,t:t,q:mun,lat:g.lat,lng:g.lng}); polSave(); polAddOpen=false; toast('\u2713 Polo adicionado'); painelPolos();
+}
+function polEditStart(n){ var p=polById(n); if(!p||!p.custom) return; polAddOpen=true; polEditId=n; painelPolos(); var a=el('pol-newuf'); if(a)a.value=p.uf||''; var b=el('pol-newmun'); if(b)b.value=p.q||p.mu||''; var c=el('pol-newt'); if(c)c.value=p.t||''; }
+function polDelCustom(n){ polEstado.custom=(polEstado.custom||[]).filter(function(c){ return String(c.n)!==String(n); }); if(polEstado.st)delete polEstado.st[n]; if(polEstado.nota)delete polEstado.nota[n]; polSave(); if(String(polProspOpen)===String(n))polProspOpen=null; toast('Polo removido'); painelPolos(); }
 function wirePolos(){
   document.querySelectorAll('#painel-polos .pol-st').forEach(function(b){ b.onclick=function(){ var n=this.getAttribute('data-n'); polEstado.st[n]=(polStIdx(n)+1)%POL_ST.length; polSave(); painelPolos(); }; });
   document.querySelectorAll('#painel-polos .pol-nota').forEach(function(x){ x.onchange=function(){ var n=this.getAttribute('data-n'); polEstado.nota[n]=this.value; polSave(); }; });
-  document.querySelectorAll('#painel-polos .pol-prosp').forEach(function(b){ b.onclick=function(){ polProspectar(this.getAttribute('data-n')); }; });
-  document.querySelectorAll('#painel-polos .pol-rota').forEach(function(b){ b.onclick=function(){ polIrRota(this.getAttribute('data-n')); }; });
+  document.querySelectorAll('#painel-polos .pol-prosptoggle').forEach(function(b){ b.onclick=function(){ var n=this.getAttribute('data-n'); polProspOpen=(String(polProspOpen)===String(n))?null:n; painelPolos(); }; });
+  document.querySelectorAll('#painel-polos .pol-rota').forEach(function(b){ b.onclick=function(){ polToRota(this.getAttribute('data-n')); }; });
+  document.querySelectorAll('#painel-polos .pol-edit').forEach(function(b){ b.onclick=function(){ polEditStart(this.getAttribute('data-n')); }; });
+  document.querySelectorAll('#painel-polos .pol-del').forEach(function(b){ b.onclick=function(){ polDelCustom(this.getAttribute('data-n')); }; });
+  document.querySelectorAll('#painel-polos .pol-chip').forEach(function(b){ b.onclick=function(){ var n=this.getAttribute('data-n'), t=this.getAttribute('data-t'); var sel=polSelOf(n); sel[t]=!sel[t]; this.classList.toggle('on',sel[t]); }; });
+  document.querySelectorAll('#painel-polos .pol-raio').forEach(function(x){ x.onchange=function(){ var n=this.getAttribute('data-n'); polProspRaio[n]=parseFloat(this.value)||30; }; });
+  document.querySelectorAll('#painel-polos .pol-dobuscar').forEach(function(b){ b.onclick=function(){ polDoBuscar(this.getAttribute('data-n')); }; });
+  var at=el('pol-addtoggle'); if(at)at.onclick=function(){ polAddOpen=true; polEditId=null; painelPolos(); };
+  var sv=el('pol-newsave'); if(sv)sv.onclick=polAddSave;
+  var cc=el('pol-newcancel'); if(cc)cc.onclick=function(){ polAddOpen=false; polEditId=null; painelPolos(); };
 }
 if(el('painelseg')) el('painelseg').addEventListener('click',e=>{ const b=e.target.closest('button[data-pseg]'); if(b) painelTab(b.dataset.pseg); });
 if(el('painelbtn')) el('painelbtn').onclick=abrirPainel;
