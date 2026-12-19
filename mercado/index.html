@@ -389,6 +389,8 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
       <div class="propstep">
         <div class="propstep-h"><span class="propstep-n">3</span> Buscar</div>
         <button id="propbuscar" style="width:100%;border:none;border-radius:9px;padding:11px 16px;font-family:var(--h);font-weight:800;font-size:14px;color:#fff;background:linear-gradient(135deg,#6d28d9,#0ea371);cursor:pointer">🔎 Prospectar agora</button>
+        <button id="propimob" style="width:100%;margin-top:6px;border:0;border-radius:9px;padding:11px 16px;font-family:var(--h);font-weight:800;font-size:14px;color:#fff;background:linear-gradient(135deg,#1d4ed8,#0ea371);cursor:pointer">🛰️ Imóveis rurais (CAR/SIGEF)</button>
+        <div class="prophint">O OSM pega negócios; o CAR/SIGEF traz <b>imóveis rurais registrados</b> (georreferenciados) — bem mais no interior.</div>
         <div id="propstatus" style="font-size:12px;color:#56756f;margin:8px 0 0"></div>
       </div>
       <div class="propstep">
@@ -1023,6 +1025,36 @@ async function prospectarProps(){
   }catch(e){ propStatus('N\u00e3o consegui buscar agora (tente de novo em instantes).'); }
   finally{ if(btn) btn.disabled=false; }
 }
+async function wfsBbox(base,typeName,bbox,maxf){ var u=base+'?service=WFS&version=1.0.0&request=GetFeature&typeName='+encodeURIComponent(typeName)+'&outputFormat=application/json&srsName=EPSG:4326&maxFeatures='+maxf+'&bbox='+bbox; var ctl=new AbortController(); var tmo=setTimeout(function(){try{ctl.abort();}catch(_){}} ,18000); try{ var r=await fetch(u,{signal:ctl.signal}); clearTimeout(tmo); if(!r.ok) return null; return await r.json(); }catch(e){ clearTimeout(tmo); return null; } }
+function polyCentroid(g){ try{ if(!g) return null; var ring=g.type==='MultiPolygon'?g.coordinates[0][0]:g.type==='Polygon'?g.coordinates[0]:null; if(!ring||!ring.length) return null; var sx=0,sy=0,n=0; for(var i=0;i<ring.length;i++){ sx+=ring[i][0]; sy+=ring[i][1]; n++; } return {lng:sx/n,lat:sy/n}; }catch(e){ return null; } }
+async function prospImoveis(){
+  var btn=el('propimob'); if(!btn) return;
+  var raio=Math.max(1,Math.min(80, parseFloat((el('propraio')&&el('propraio').value)||'30')||30));
+  var munTxt=((el('propmun')&&el('propmun').value)||'').trim();
+  var lat=null,lng=null,centro='';
+  try{
+    btn.disabled=true;
+    if(munTxt){ propStatus('Localizando '+munTxt+'\u2026'); var g=await geocodeMun(munTxt); if(g){ lat=g.lat; lng=g.lng; centro=munTxt; } else { propStatus('N\u00e3o achei esse munic\u00edpio. Confira o nome.'); btn.disabled=false; return; } }
+    if(lat==null && myLoc){ lat=myLoc.lat; lng=myLoc.lng; centro='sua regi\u00e3o'; }
+    if(lat==null){ propStatus('Marque sua propriedade ou digite um munic\u00edpio.'); btn.disabled=false; return; }
+    var dLat=raio/111, dLon=raio/(111*Math.max(0.2,Math.cos(lat*Math.PI/180)));
+    var bbox=(lng-dLon)+','+(lat-dLat)+','+(lng+dLon)+','+(lat+dLat);
+    var uf=ufFromLatLng(lat,lng);
+    propStatus('Buscando im\u00f3veis rurais (CAR/SIGEF) num raio de '+raio+' km\u2026');
+    var novos=[], capped=false;
+    if(uf){ var jc=await wfsBbox('https://geoserver.car.gov.br/geoserver/sicar/ows','sicar:sicar_imoveis_'+uf.toLowerCase(),bbox,250); if(jc&&jc.features){ if(jc.features.length>=250) capped=true; jc.features.forEach(function(f){ var ct=polyCentroid(f.geometry); if(!ct) return; var pr=f.properties||{}; novos.push({nome:'Im\u00f3vel rural'+(pr.area?' ('+(+pr.area).toFixed(1)+' ha)':''),lat:ct.lat,lon:ct.lng,mun:[pr.municipio,pr.uf].filter(Boolean).join(' - ')||centro,atv:'Im\u00f3vel CAR'+(pr.condicao?' \u00b7 '+pr.condicao:''),fonte:'CAR',end:pr.cod_imovel||'',tel:'',osm:'CAR:'+(pr.cod_imovel||(ct.lat+','+ct.lng))}); }); } }
+    var js2=await wfsBbox('https://geonodeincra.serpro.gov.br/geoserver/ows','geonode:sigef_geo',bbox,250); if(js2&&js2.features){ if(js2.features.length>=250) capped=true; js2.features.forEach(function(f){ var ct=polyCentroid(f.geometry); if(!ct) return; var pr=f.properties||{}; novos.push({nome:pr.nome_area||('Parcela SIGEF'+(pr.area_hectares?' ('+(+pr.area_hectares).toFixed(1)+' ha)':'')),lat:ct.lat,lon:ct.lng,mun:centro,atv:'Im\u00f3vel SIGEF'+(pr.natureza?' \u00b7 '+pr.natureza:''),fonte:'SIGEF',end:pr.codigo_imovel||pr.registro_matricula||'',tel:'',osm:'SIGEF:'+(pr.codigo_imovel||pr.parcela_codigo||(ct.lat+','+ct.lng))}); }); }
+    if(!novos.length){ propStatus('Nenhum im\u00f3vel CAR/SIGEF nessa \u00e1rea (ou os servidores est\u00e3o ocupados). Tente outro local.'); btn.disabled=false; return; }
+    var Rr={}; try{ Rr=JSON.parse(localStorage.getItem('greenfish-rural')||'{}')||{}; }catch(e){} if(!Array.isArray(Rr.itens)) Rr.itens=[];
+    var vistos={}; Rr.itens.forEach(function(x){ if(x.osm) vistos[x.osm]=1; }); var add=0;
+    novos.forEach(function(n){ if(n.osm&&vistos[n.osm]) return; if(n.osm) vistos[n.osm]=1; Rr.itens.push(n); add++; });
+    Rr.quando=new Date().toISOString();
+    try{ localStorage.setItem('greenfish-rural',JSON.stringify(Rr)); }catch(e){ try{ Rr.itens=Rr.itens.slice(0,1500); localStorage.setItem('greenfish-rural',JSON.stringify(Rr)); }catch(_){} }
+    propStatus(add+' im\u00f3vel(is) novo(s) de '+novos.length+' encontrado(s)'+(capped?' (mostrando os primeiros \u2014 diminua o raio pra pegar mais perto)':'')+' \u00b7 total '+Rr.itens.length+'.');
+    painelProps();
+  }catch(e){ propStatus('N\u00e3o consegui buscar os im\u00f3veis agora (tente de novo em instantes).'); }
+  finally{ if(btn) btn.disabled=false; }
+}
 let propFiltro='todas';
 function propCat(atv){ var a=(atv||'').toLowerCase(); if(a.indexOf('aquicult')>=0||a.indexOf('piscicult')>=0) return 'aqua'; if(a.indexOf('agropec')>=0||a.indexOf('ra\u00e7\u00e3o')>=0||a.indexOf('racao')>=0||a.indexOf('pet')>=0||a.indexOf('insumo')>=0) return 'agro'; if(a.indexOf('fazenda')>=0) return 'faz'; return 'outros'; }
 function convidarProp(nome,tel){
@@ -1355,6 +1387,7 @@ function wirePolos(){
 if(el('painelseg')) el('painelseg').addEventListener('click',e=>{ const b=e.target.closest('button[data-pseg]'); if(b) painelTab(b.dataset.pseg); });
 if(el('painelbtn')) el('painelbtn').onclick=abrirPainel;
 if(el('propbuscar')) el('propbuscar').onclick=prospectarProps;
+if(el('propimob')) el('propimob').onclick=prospImoveis;
 if(el('propmeu')) el('propmeu').onclick=function(){ if(el('propmun'))el('propmun').value=''; try{propAtualizaRef();}catch(e){} if(!myLoc) toast('Marque sua propriedade primeiro (no topo da aba).'); };
 if(el('propmun')) el('propmun').addEventListener('input',function(){try{propAtualizaRef();}catch(e){}});
 document.querySelectorAll('#proptipos .cadchip').forEach(function(x){ x.onclick=function(){ var t=this.getAttribute('data-t'); propTipos[t]=!propTipos[t]; this.classList.toggle('on',propTipos[t]); }; });
