@@ -12,5 +12,11 @@ window.RAS_CONFIG = {
   /* Link de pagamento Cakto para PEDIDOS AVULSOS (comanda pessoal, aba Mercado).
      Cole aqui o link do seu produto Cakto para o botao "Pagar pelo Cakto" aparecer.
      Deixe em branco ("") para esconder o botao. */
-  pedidoCakto: "https://pay.cakto.com.br/gvod3ev_1493977"
+  pedidoCakto: "https://pay.cakto.com.br/gvod3ev_1493977",
+
+  /* Chave do Google Maps/Places (restrita por dominio no Google Cloud) para
+     buscar negocios por nome (pisciculturas, racao, agropecuarias, pet).
+     Crie em console.cloud.google.com, ative "Places API (New)" e restrinja ao dominio.
+     Deixe "" para esconder a busca Google. */
+  gmapsKey: ""
 };
