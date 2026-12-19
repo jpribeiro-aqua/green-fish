@@ -3269,7 +3269,7 @@ html,body{margin:0}
           <div><label>Dureza desejada <span class="gfc-h">(mg/L)</span></label><input type="number" id="gfc-bi-durMeta" value="80" min="0" step="1" inputmode="decimal"></div>
         </div>
         <div class="gfc-aviso">Padrão: <b>viveiro</b> → alc 60 · dureza 80 · <b>RAS</b> → alc 120 · dureza 200. Relação ideal <b>alc : dureza = 1 : 1,5</b>.</div>
-        <button class="gfc-btn" id="gfc-bi-calc">Calcular balanço iônico</button>
+        <div id="gfc-bi-fonte" class="gfc-muted" style="margin:4px 0 2px;font-size:12px"></div><button type="button" class="gfc-btn gfc-ghost" id="gfc-bi-puxar" style="margin:2px 0 10px">⬇️ Puxar dados do projeto</button><button class="gfc-btn" id="gfc-bi-calc">Calcular balanço iônico</button>
       </div>
       <div id="gfc-bi-res">
         <div class="gfc-c">
@@ -3322,7 +3322,7 @@ html,body{margin:0}
           <h4><span class="gfc-n">2</span> Aerador (demanda de O₂)</h4>
           <p class="gfc-cap">1 kg de ração consome 0,4 kg O₂/dia · 1 CV entrega 12 kg O₂/dia · margem.</p>
           <div class="gfc-hero"><div class="gfc-big" id="gfc-ras-acv">—</div><div class="gfc-lbl">CV de aeração recomendado</div></div>
-          <div class="gfc-res"><span class="gfc-k">Consumo de O₂</span><span class="gfc-v" id="gfc-ras-ao2">—</span></div>
+          <div class="gfc-res"><span class="gfc-k">Consumo de O₂</span><span class="gfc-v" id="gfc-ras-ao2">—</span></div><div class="gfc-res" id="gfc-ras-satwrap" style="display:none"><span class="gfc-k">O₂ de saturação no local</span><span class="gfc-v" id="gfc-ras-sat">—</span></div>
           <div class="gfc-res"><span class="gfc-k">CV teórico</span><span class="gfc-v" id="gfc-ras-acvt">—</span></div>
           <div class="gfc-res"><span class="gfc-k">CV com margem</span><span class="gfc-v" id="gfc-ras-acvr">—</span></div>
           <details class="gfc-adv">
@@ -3393,7 +3393,7 @@ html,body{margin:0}
       $('gfc-nav-bi').classList.toggle('on',v==='bi');
       $('gfc-nav-ras').classList.toggle('on',v==='ras');
     }
-    on('gfc-nav-bi',function(){sw('bi');});
+    on('gfc-nav-bi',function(){sw('bi');try{aguaFill(false);}catch(e){}});
     on('gfc-nav-ras',function(){sw('ras');syncProj();});
 
     /* ---- BALANÇO IÔNICO ---- */
@@ -3444,6 +3444,21 @@ html,body{margin:0}
       $('gfc-bi-res').style.display='block';
     }
     on('gfc-bi-calc',biCalc);
+    // integração: preencher o Balanço iônico com dados do projeto (Local e viabilidade / AquaNictemeral)
+    var biTouched={};
+    ['gfc-bi-alc','gfc-bi-dur','gfc-bi-ph'].forEach(function(id){var e=$(id);if(e)e.addEventListener('input',function(){biTouched[id]=true;});});
+    function aguaFill(force){
+      var a=null; try{a=window.gfAguaProjeto&&window.gfAguaProjeto();}catch(e){}
+      if(!a){return;}
+      [['gfc-bi-alc','alc'],['gfc-bi-dur','dur'],['gfc-bi-ph','ph']].forEach(function(m){var e=$(m[0]);if(!e)return;var v=a[m[1]];if(v==null||!isFinite(v))return;if(force||!biTouched[m[0]]){e.value=(Math.round(v*100)/100);if(force)biTouched[m[0]]=false;}});
+      var fe=$('gfc-bi-fonte');
+      if(fe){ if(a.fonte){ var det=[]; if(a.oAlc)det.push('alcalinidade'); if(a.oDur)det.push('dureza'+(a.oDur==='local'?' (estimada)':'')); if(a.oPh)det.push('pH'); fe.innerHTML='\uD83D\uDCE5 Valores do projeto \u2014 origem: <b>'+a.fonte+'</b>'+(det.length?' \u00b7 '+det.join(', '):'')+'. Voc\u00ea pode editar, ou clicar em Puxar de novo.'; } else { fe.innerHTML='Sem dados de \u00e1gua do projeto ainda \u2014 preencha a aba <b>Local e viabilidade</b> ou lance leituras no <b>AquaNictemeral</b>.'; } }
+      var satW=$('gfc-ras-satwrap'), satV=$('gfc-ras-sat');
+      if(satW&&satV){ if(isFinite(a.o2)){ satW.style.display=''; satV.textContent=F(a.o2,1)+' mg/L'+(isFinite(a.tempMax)?' a '+F(a.tempMax,0)+' \u00b0C':'')+(isFinite(a.alt)&&a.alt>0?' \u00b7 '+F(a.alt,0)+' m alt.':'')+(a.oTemp?' ('+(a.oTemp==='aqua'?'AquaNictemeral':'Local')+')':''); } else { satW.style.display='none'; } }
+      try{biCalc();}catch(e){}
+    }
+    on('gfc-bi-puxar',function(){aguaFill(true);});
+
 
     /* ---- DIMENSIONAMENTO RAS ---- */
     // lê a ração/dia (r.QR) calculada pela Calculadora do projeto, via KPI #k-qr
@@ -3489,7 +3504,7 @@ html,body{margin:0}
     on('gfc-ras-calc',rasCalc);
     on('gfc-ras-usarbio',function(){var b=N('gfc-ras-bio'),t=N('gfc-ras-taxa');if(b>0&&t>0){$('gfc-ras-rt').value=(b*t/100).toFixed(1);rasCalc();}});
 
-    biInfo(); biCalc(); syncProj(); rasCalc();
+    biInfo(); biCalc(); syncProj(); rasCalc(); try{aguaFill(false);}catch(e){}
     // re-sincroniza a ração do projeto quando a Calculadora recalcula (debounce único)
     var syncTimer=null;
     try{ var vc=root.closest('#view-calc'); if(vc) vc.addEventListener('input',function(){clearTimeout(syncTimer);syncTimer=setTimeout(syncProj,400);},true); }catch(e){}
@@ -7076,7 +7091,7 @@ function medAqua(){let raw="";try{raw=localStorage.getItem(AQ_KEY)||""}catch(e){
       const addTo=(T,k,x,l)=>{if(typeof x!=="number"||!isFinite(x))return;const p=T[k]||(T[k]={n:0,s:0,min:Infinity,max:-Infinity,last:null,dt:""});p.n++;p.s+=x;p.min=Math.min(p.min,x);p.max=Math.max(p.max,x);p.last=x;p.dt=l.data+" "+(l.hora||"")};
       for(const l of L){const u=UB[l.unidade],e=espU(u),TU=PU[l.unidade]||(PU[l.unidade]={}),TE=PE[e]||(PE[e]={});NU[l.unidade]=(NU[l.unidade]||0)+1;
         const add=(k,x)=>{addTo(P,k,x,l);addTo(TU,k,x,l);addTo(TE,k,x,l)};
-        for(const k of ["temperatura","od","ph","alcalinidade","salinidade","tan","nitrito"])add(k,l[k]);
+        for(const k of ["temperatura","od","ph","alcalinidade","dureza","salinidade","tan","nitrito"])add(k,l[k]);
         add("nh3",typeof l.nh3==="number"?l.nh3:(typeof l.tan==="number"&&typeof l.ph==="number"&&typeof l.temperatura==="number"?nh3De(l.tan,l.ph,l.temperatura):NaN))}
       const fim_=T=>{for(const k in T)T[k].mean=T[k].s/T[k].n};fim_(P);Object.values(PU).forEach(fim_);Object.values(PE).forEach(fim_);
       const im={"extensivo":"extensivo","semi-intensivo":"semi","intensivo":"intensivo","superintensivo":"super","hiperintensivo":"hiper"};
@@ -7540,6 +7555,22 @@ function drawLocal(){
 }
 window.drawLocal=drawLocal;
 window.lvResumo=()=>{try{return {o:compute(),LV}}catch(e){return null}};
+/* ===== agua do projeto para as Calculadoras (Local e viabilidade / AquaNictemeral) ===== */
+const DUR_ORIG=o=>({poco:45,rio:25,represa:50,rede:30,chuva:5,mar:5000}[o]);
+function o2sat(T,alt,S){ if(!isFinite(T)) return NaN; var TK=T+273.15; var lnC=-139.34411+157570.1/TK-6.642308e7/(TK*TK)+1.2438e10/(TK*TK*TK)-8.621949e11/(TK*TK*TK*TK); var Cs=Math.exp(lnC); if(isFinite(S)&&S>0){ Cs*=Math.exp(-S*(0.017674-10.754/TK+2140.7/(TK*TK))); } if(isFinite(alt)&&alt>0){ Cs*=Math.exp(-alt/8434); } return Cs; }
+window.gfAguaProjeto=function(){ var out={alc:null,dur:null,ph:null,temp:null,tempMax:null,sal:null,alt:null,o2:null,oAlc:"",oDur:"",oPh:"",oTemp:"",oSal:"",oAlt:"",fonte:""};
+ var o=null,m=null; try{ o=compute(); }catch(e){} try{ m=medAqua(); }catch(e){}
+ var P=(m&&m.P)||{};
+ try{ var pa=o?phAgua(o):null; if(pa&&pa.ph){ var pv=(+pa.ph[0]+ +pa.ph[1])/2; if(isFinite(pv)){ out.ph=pv; out.oPh=P.ph?"aqua":"local"; } } if(pa&&pa.alk!=null&&isFinite(+pa.alk)){ out.alc=+pa.alk; out.oAlc=P.alcalinidade?"aqua":"local"; } }catch(e){}
+ if(P.dureza&&isFinite(P.dureza.mean)){ out.dur=P.dureza.mean; out.oDur="aqua"; } else if(o&&o.sal){ var de=DUR_ORIG(o.sal.orig); if(de!=null){ out.dur=de; out.oDur="local"; } }
+ if(P.temperatura&&isFinite(P.temperatura.mean)){ out.temp=P.temperatura.mean; out.tempMax=isFinite(P.temperatura.max)?P.temperatura.max:P.temperatura.mean; out.oTemp="aqua"; } else if(o&&isFinite(o.tMed)){ out.temp=o.tMed; out.tempMax=isFinite(o.tMax)?o.tMax:o.tMed; out.oTemp="local"; }
+ if(P.salinidade&&isFinite(P.salinidade.mean)){ out.sal=P.salinidade.mean; out.oSal="aqua"; } else if(o&&o.sal&&isFinite(o.sal.mean)){ out.sal=o.sal.mean; out.oSal="local"; }
+ if(o){ var zs=[o.zA,o.zB].filter(isFinite); if(zs.length){ out.alt=zs.reduce(function(a,b){return a+b;},0)/zs.length; out.oAlt="local"; } }
+ var tOx=isFinite(out.tempMax)?out.tempMax:out.temp; if(isFinite(tOx)){ out.o2=o2sat(tOx, isFinite(out.alt)?out.alt:0, isFinite(out.sal)?out.sal:0); }
+ var med=!!(P.ph||P.alcalinidade||P.temperatura||P.salinidade||P.dureza);
+ out.fonte=med?"AquaNictemeral":((out.alc!=null||out.ph!=null||out.temp!=null)?"Local e viabilidade":"");
+ return out; };
+
 window.lvPreco=k=>{try{return qv(k)}catch(e){return NaN}};
 window.refreshLocal=()=>{if(LV.est!=="manual")applyClimate();saveLV();if(!el.hidden){build();drawLocal()}};
 /* ---------- resumo de Local e viabilidade dentro da aba Painel ---------- */
