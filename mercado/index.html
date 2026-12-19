@@ -357,17 +357,25 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
     <div id="painel-polos" style="display:none"></div>
     <div id="painel-props" style="display:none">
       <p style="font-size:12.5px;color:#49635d;margin:2px 0 8px">Prospecte propriedades (fazendas, pisciculturas, agropecuárias) por município ou perto de você. <span id="propcount" style="font-weight:800;color:#15514a"></span></p>
-      <div id="propform" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 6px">
-        <input id="propmun" placeholder="Município (ex.: Chapadinha MA) — vazio usa sua propriedade" style="flex:1;min-width:160px;border:1.5px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px">
-        <input id="propraio" type="number" min="1" max="150" value="30" title="Raio em km" style="width:66px;border:1.5px solid var(--line);border-radius:9px;padding:8px;font-size:13px">
-        <button id="propbuscar" style="border:none;border-radius:9px;padding:9px 14px;font-family:var(--h);font-weight:800;font-size:13px;color:#fff;background:linear-gradient(135deg,#6d28d9,#0ea371);cursor:pointer">🔎 Prospectar</button>
+      <div id="propform" style="margin:0 0 6px">
+        <div style="font-size:11.5px;color:#6b857f;font-weight:700;margin:0 0 3px">De onde buscar (ponto de referência)</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px">
+          <button type="button" id="propmeu" class="cadbtn" style="background:#0e3b36">📍 Minha propriedade</button>
+          <input id="propmun" placeholder="ou um município (ex.: Chapadinha MA)" style="flex:1;min-width:150px;border:1.5px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px">
+          <label style="display:flex;align-items:center;gap:4px;font-size:12px;color:#49635d">Raio<input id="propraio" type="number" min="1" max="150" value="30" title="Raio em km" style="width:56px;border:1.5px solid var(--line);border-radius:9px;padding:8px;font-size:13px">km</label>
+        </div>
+        <div style="font-size:11.5px;color:#6b857f;font-weight:700;margin:0 0 3px">O que buscar</div>
+        <div id="proptipos" style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px">
+          <button type="button" class="cadchip on" data-t="aqua">🐟 Aquicultura</button>
+          <button type="button" class="cadchip on" data-t="agro">🌾 Ração/Agro</button>
+          <button type="button" class="cadchip on" data-t="faz">🐄 Fazenda</button>
+          <button type="button" class="cadchip on" data-t="pet">🐾 Pet/insumos</button>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <span id="propref" style="font-size:12px;color:#15514a;font-weight:700;flex:1;min-width:120px"></span>
+          <button id="propbuscar" style="border:none;border-radius:9px;padding:9px 16px;font-family:var(--h);font-weight:800;font-size:13px;color:#fff;background:linear-gradient(135deg,#6d28d9,#0ea371);cursor:pointer">🔎 Prospectar</button>
+        </div>
       </div>
-      <div id="propstatus" style="font-size:12px;color:#56756f;margin:0 0 8px"></div>
-      <div id="proptools" style="display:none;gap:6px;flex-wrap:wrap;margin:0 0 8px"><button id="proplimpar" class="cadbtn" style="background:#b45309">🧹 Limpar pontos</button><button id="propfix" class="cadbtn" style="background:#334155">🧯 Remover errados</button></div>
-      <div id="proplimpbox" style="display:none;border:1px solid #fed7aa;background:#fff7ed;border-radius:10px;padding:10px;margin:0 0 8px"></div>
-      <div id="propmap"></div>
-      <div class="cluslist" id="proplist"></div>
-    </div>
     <div id="painel-rota" style="display:none">
       <p style="font-size:12.5px;color:#49635d;margin:2px 0 8px">Monte a <b>rota da compra</b>: escolha a partida (ex.: fábrica) e a chegada (ex.: sua propriedade), some os produtores que aderem e veja o <b>custo-benefício</b>.</p>
       <div id="rotactrl"></div>
@@ -956,6 +964,9 @@ function wireFun(){
 }
 function lerProspRural(){ try{ const R=JSON.parse(localStorage.getItem('greenfish-rural')||'null'); if(!R||!Array.isArray(R.itens)) return []; return R.itens.map(x=>{ const la=+x.lat, lo=+(x.lon!=null?x.lon:x.lng); if(!isFinite(la)||!isFinite(lo)) return null; return {nome:x.nome||x.razao||x.nomeReg||'(sem nome)', lat:la, lng:lo, mun:x.mun||'', atv:(typeof x.atv==='string'?x.atv:'')||x.cnae||'', fonte:x.fonte||'', end:x.end||'', tel:x.tel||x.wa||''}; }).filter(Boolean); }catch(e){ return []; } }
 function propStatus(t){ const x=el('propstatus'); if(x) x.textContent=t||''; }
+let propTipos={aqua:true,agro:true,faz:true,pet:true};
+const PTIPO_Q={aqua:['nwr["landuse"="aquaculture"]','nwr["aquaculture"]'],agro:['nwr["shop"="agrarian"]','nwr["shop"="farm"]'],faz:['nwr["landuse"="farmyard"]','nwr["place"="farm"]'],pet:['nwr["shop"="pet"]']};
+function propAtualizaRef(){ var r=el('propref'); if(!r) return; var mun=((el('propmun')&&el('propmun').value)||'').trim(); if(mun){ r.textContent='🏙️ Centro: '+mun; } else if(myLoc){ r.textContent='📍 Centro: sua propriedade'; } else { r.textContent='⚠️ Marque sua propriedade (no topo) ou digite um município'; } }
 async function prospectarProps(){
   const btn=el('propbuscar'); if(!btn) return;
   const raio=Math.max(1,Math.min(150, parseFloat((el('propraio')&&el('propraio').value)||'30')||30));
@@ -968,7 +979,7 @@ async function prospectarProps(){
     if(lat==null){ propStatus('Marque sua propriedade (bot\u00e3o Marcar) ou digite um munic\u00edpio.'); btn.disabled=false; return; }
     propStatus('Buscando no OpenStreetMap num raio de '+raio+' km\u2026');
     const R=Math.round(raio*1000);
-    const partes=['nwr["landuse"="aquaculture"]','nwr["aquaculture"]','nwr["shop"="agrarian"]','nwr["shop"="farm"]','nwr["shop"="pet"]','nwr["landuse"="farmyard"]','nwr["place"="farm"]'];
+    var partes=[]; for(var _k in propTipos){ if(propTipos[_k]&&PTIPO_Q[_k]) partes=partes.concat(PTIPO_Q[_k]); } if(!partes.length){ propStatus('Escolha pelo menos um tipo em "O que buscar".'); btn.disabled=false; return; }
     const q='[out:json][timeout:25];('+partes.map(p=>p+'(around:'+R+','+lat+','+lng+');').join('')+');out center tags 300;';
     const eps=['https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass.openstreetmap.ru/api/interpreter','https://overpass-api.de/api/interpreter'];
     let data=null,lastErr='';
@@ -999,7 +1010,7 @@ function convidarProp(nome,tel){
   if(navigator.share){ navigator.share({text:msg}).catch(function(){}); return; }
   try{ navigator.clipboard.writeText(msg); toast('Convite copiado \u2014 cole no WhatsApp'); }catch(e){ toast('Convite pronto para copiar'); }
 }
-function painelProps(){
+function painelProps(){ try{propAtualizaRef();}catch(e){}
   const all=lerProspRural(), host=el('propmap'); var _pt=el('proptools'); if(_pt) _pt.style.display=all.length?'flex':'none'; var _pb=el('proplimpbox'); if(_pb) _pb.style.display='none';
   if(!all.length){ if(host) host.style.display='none'; const c=el('propcount'); if(c) c.textContent=''; el('proplist').innerHTML='<div class="pagempty">Nenhuma propriedade prospectada ainda.<br>No app principal, abra <b>\uD83D\uDED2 Camada de mercado \u203A Prospec\u00e7\u00e3o rural</b>, escolha a \u00e1rea e toque em <b>\uD83D\uDD0E Buscar</b>. As propriedades aparecem aqui sozinhas.</div>'; return; }
   const cnt={todas:all.length,aqua:0,agro:0,faz:0,outros:0};
@@ -1219,6 +1230,9 @@ function wirePolos(){
 if(el('painelseg')) el('painelseg').addEventListener('click',e=>{ const b=e.target.closest('button[data-pseg]'); if(b) painelTab(b.dataset.pseg); });
 if(el('painelbtn')) el('painelbtn').onclick=abrirPainel;
 if(el('propbuscar')) el('propbuscar').onclick=prospectarProps;
+if(el('propmeu')) el('propmeu').onclick=function(){ if(el('propmun'))el('propmun').value=''; try{propAtualizaRef();}catch(e){} if(!myLoc) toast('Marque sua propriedade primeiro (no topo da aba).'); };
+if(el('propmun')) el('propmun').addEventListener('input',function(){try{propAtualizaRef();}catch(e){}});
+document.querySelectorAll('#proptipos .cadchip').forEach(function(x){ x.onclick=function(){ var t=this.getAttribute('data-t'); propTipos[t]=!propTipos[t]; this.classList.toggle('on',propTipos[t]); }; });
 if(el('proplimpar')) el('proplimpar').onclick=propLimparTudo;
 if(el('propfix')) el('propfix').onclick=propRemoverErrados;
 if(el('painelfechar')) el('painelfechar').onclick=()=>el('painelov').classList.remove('on');
