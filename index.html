@@ -27,7 +27,7 @@
 (()=>{const vistos=new Set();let box=null;function mostra(msg){msg=String(msg||"erro desconhecido").slice(0,600);if(vistos.has(msg)||vistos.size>8)return;vistos.add(msg);
   if(!box){box=document.createElement("div");box.id="gf-err";box.setAttribute("role","alert");document.body.appendChild(box)}
   const it=document.createElement("div");it.className="gf-err-it";it.innerHTML='<b>⚠️ Erro no app</b><code></code><span><button type="button" data-c>📋 Copiar</button><button type="button" data-x aria-label="Fechar">✕</button></span>';
-  it.querySelector("code").textContent=msg;const ver="ras-v457";
+  it.querySelector("code").textContent=msg;const ver="ras-v458";
   it.querySelector("[data-c]").onclick=e=>{const t="AuFish "+ver+" · aba "+(location.hash||"")+" · "+navigator.userAgent.slice(0,80)+"\n"+msg;const b=e.target,ok=()=>{b.textContent="✓ Copiado"},alt=()=>{try{const a=document.createElement("textarea");a.value=t;a.style.cssText="position:fixed;left:-9999px";document.body.appendChild(a);a.select();const r=document.execCommand("copy");a.remove();if(r)ok();else b.textContent="Selecione e copie o texto"}catch(_){b.textContent="Selecione e copie o texto"}};
   try{const p=navigator.clipboard&&navigator.clipboard.writeText(t);if(p&&p.then)p.then(ok,alt);else alt()}catch(_){alt()}};
   it.querySelector("[data-x]").onclick=()=>it.remove();box.appendChild(it)}
@@ -11752,7 +11752,7 @@ if(hospedado){
       if(document.querySelector("input:focus,textarea:focus,select:focus"))avisoVersao(null);else location.reload()});
     window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{
       const up=()=>r.update().catch(()=>{});setInterval(up,15*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){up();confereVersao()}})}).catch(()=>{}));}
-  const APP_VERSAO="ras-v457";
+  const APP_VERSAO="ras-v458";
   function avisoVersao(nova){let b=document.getElementById("ver-aviso");if(!b){b=document.createElement("div");b.id="ver-aviso";b.className="ver-aviso";document.body.appendChild(b)}
     b.innerHTML=`<span>Há uma versão nova do app${nova?" ("+nova+")":""}.</span><button type="button" class="btn solid" id="ver-ok">Atualizar agora</button>`;
     b.querySelector("#ver-ok").addEventListener("click",()=>{b.querySelector("#ver-ok").textContent="Atualizando…";forcaAtualizar()})}
@@ -19532,7 +19532,7 @@ window.gfRacaoNovoPedido=(forn,its,cot)=>{recarrega();UI.novo={forn:forn||"",pre
 const normMm=x=>String(x??"").toLowerCase().replace(/mm/g,"").replace(/\s+a\s+/g,"-").replace(/[–—]/g,"-").replace(/[()<>\s]/g,"").replace(/\./g,",");
 const mmDe=gr=>{const s=String(gr||"");let m=s.match(/(\d+(?:[.,]\d+)?)\s*[–—-]\s*(\d+(?:[.,]\d+)?)/);if(m)return `${m[1].replace(".",",")} a ${m[2].replace(".",",")}`;m=s.match(/(\d+(?:[.,]\d+)?)\s*mm/);if(m)return m[1].replace(".",",");return s.replace(/\s*mm\b/g,"").trim()};
 const NECP=[["30","30 dias"],["60","60 dias"],["90","90 dias"],["fase","Até a próxima troca de ração"],["ciclo","Ciclo inteiro (até a despesca)"]];
-const necCfg=()=>{const c=S.nec||(S.nec={});return Object.assign({per:"30",grs:[],por:"tipo",marg:"5",ks:"25",off:{},prod:{}},c)};
+const necCfg=()=>{const c=S.nec||(S.nec={});return Object.assign({per:"30",grs:[],por:"tipo",marg:"5",ks:"25",descEst:"1",off:{},prod:{}},c)};
 const necSet=o=>{S.nec=Object.assign(necCfg(),o);grava()};
 const mesmoTipo=(x,pb,mm)=>P(x.pb)===P(pb)&&normMm(x.mm)===normMm(mm);
 function necessidade(cfg){cfg=cfg||necCfg();const agora=Date.now(),G=grupos().filter(m=>!cfg.grs.length||cfg.grs.includes(m.name)),B={},Gm={};
@@ -19552,10 +19552,11 @@ function necessidade(cfg){cfg=cfg||necCfg();const agora=Date.now(),G=grupos().fi
   const nD=d=>typeof d==="string"?keyDest(d):d,doG=(d,g)=>(d=nD(d))&&d&&(d.t==="grupo"||d.t==="tanque")&&d.g===g,livre=d=>{d=nD(d);return !d||d.t==="prop"};
   const usaE={},usaP={};const tira=(arr,uso,filtro,b,quanto)=>{let r=quanto,tot=0;arr.forEach((x,ix)=>{if(r<=0||!mesmoTipo(x,b.pb,b.mm)||!filtro(x))return;const disp=(x.kgD!=null?x.kgD:x.kg)-(uso[ix]||0);if(disp<=0)return;const q=Math.min(disp,r);uso[ix]=(uso[ix]||0)+q;r-=q;tot+=q});return tot};
   const lotA=lot.map(l=>({pb:l.pb,mm:l.mm,kg:restHoje(l,R),d:destDe(l)}));
+  const descEst=String(cfg.descEst==null?"1":cfg.descEst)!=="0";
   for(const b of L){const need=b.kg*marg;b.need=need;
     const fE=cfg.por==="grupo"?(x=>doG(x.d,b.g)):(x=>true),fP=cfg.por==="grupo"?(x=>doG(x.dest,b.g)):(x=>true);
-    b.est=tira(lotA,usaE,fE,b,need);b.rec=tira(pend,usaP,fP,b,need-b.est)}
-  if(cfg.por==="grupo")for(const b of L){const f=b.need-b.est-b.rec;if(f>0){const e2=tira(lotA,usaE,x=>livre(x.d),b,f);b.est+=e2;b.rec+=tira(pend,usaP,x=>livre(x.dest),b,f-e2)}}
+    b.est=descEst?tira(lotA,usaE,fE,b,need):0;b.rec=tira(pend,usaP,fP,b,need-b.est)}
+  if(cfg.por==="grupo")for(const b of L){const f=b.need-b.est-b.rec;if(f>0){const e2=descEst?tira(lotA,usaE,x=>livre(x.d),b,f):0;b.est+=e2;b.rec+=tira(pend,usaP,x=>livre(x.dest),b,f-e2)}}
   for(const b of L){b.falta=Math.max(0,b.need-b.est-b.rec);b.ks=ks;b.sacas=Math.ceil(b.falta/ks-1e-9);b.prod=(cfg.prod||{})[b.tipo]||"";b.on=!cfg.off[b.key]&&b.sacas>0}
   return {linhas:L,grupos:Gm,cfg,todos:grupos().map(m=>m.name)}}
 window.gfRacaoNecessidade=necessidade;
@@ -19566,7 +19567,8 @@ function necHTML(ctx){const N=necessidade(),c=N.cfg,L=N.linhas,sel=L.filter(b=>b
    <div class="rgn-ctl"><label class="jr-f">Para quanto tempo<select data-rgnec="per">${NECP.map(([k,t])=>`<option value="${k}"${c.per===k?" selected":""}>${t}</option>`).join("")}</select></label>
     <label class="jr-f">Montar o pedido<select data-rgnec="por"><option value="tipo"${c.por==="tipo"?" selected":""}>Juntar por tipo de ração (destino: propriedade)</option><option value="grupo"${c.por==="grupo"?" selected":""}>Um item por grupo (destino: o grupo)</option></select></label>
     <label class="jr-f">Margem de segurança<select data-rgnec="marg">${["0","5","10","15"].map(v=>`<option value="${v}"${String(c.marg)===v?" selected":""}>${v} %</option>`).join("")}</select></label>
-    <label class="jr-f">Kg por saca<input data-rgnec="ks" value="${E(c.ks)}" inputmode="decimal" style="max-width:80px"></label></div>
+    <label class="jr-f">Kg por saca<input data-rgnec="ks" value="${E(c.ks)}" inputmode="decimal" style="max-width:80px"></label>
+    <label class="jr-f">Estoque<select data-rgnec="descEst"><option value="1"${String(c.descEst==null?"1":c.descEst)!=="0"?" selected":""}>Descontar do que já tenho</option><option value="0"${String(c.descEst)==="0"?" selected":""}>Ignorar (pedir a necessidade cheia)</option></select></label></div>
    <div class="rgn-grs"><span class="muted">Cultivo:</span> <button type="button" class="chip${!c.grs.length?" on":""}" data-rgnec-g="*" aria-pressed="${!c.grs.length}">Todos os grupos</button>${N.todos.map(g=>{const on=c.grs.includes(g);return `<button type="button" class="chip${on?" on":""}" data-rgnec-g="${E(g)}" aria-pressed="${on}">🐟 ${E(g)}</button>`}).join("")}</div>
    ${Object.values(N.grupos).length?`<div class="rgn-tl">${Object.values(N.grupos).map(g=>`<div><b>🐟 ${E(g.name)}</b>${g.sp?` <small>${E(g.sp)}</small>`:""} · ${g.fases.length?g.fases.map(f=>`<span class="rgn-f" title="${E(f.fase)}: ${F(f.w0,0)} a ${F(f.w1,0)} g">${E(f.fase)} <small>${dBR(f.de)}–${dBR(f.ate)} · ${f.pb}% PB · ${E(f.mm)}${/\d$/.test(f.mm)?" mm":""} · ${F(f.kg)} kg</small></span>`).join(" → "):`<small class="muted">sem ração no período (lote ainda não povoado, despescado ou dados incompletos)</small>`}</div>`).join("")}</div>`:""}
    ${L.length?`<div class="scroll"><table class="lot rgn-tab"><thead><tr><th></th><th class="l">Ração (pela tabela de arraçoamento)</th><th class="l">Fases · grupos</th><th class="l">Uso</th><th>Precisa<small>kg${+c.marg?` (+${c.marg} %)`:""}</small></th><th>Em estoque<small>kg</small></th><th>Já pedido<small>kg</small></th><th>Comprar<small>sacas de ${F(P(c.ks)||25)} kg</small></th><th class="l">Produto / marca<small>opcional</small></th></tr></thead><tbody>${L.map(b=>`<tr${b.sacas?"":` class="muted"`}><td><input type="checkbox" data-rgnec-on="${E(b.key)}"${b.on?" checked":""}${b.sacas?"":" disabled"} aria-label="Incluir no pedido"></td><td class="l"><b>${b.pb}% PB · ${E(b.mm)}${/\d$/.test(b.mm)?" mm":""}</b>${b.g?`<br><small>→ 🐟 ${E(b.g)}</small>`:""}</td><td class="l"><small>${E(b.fases.join(", "))}${b.g?"":`<br>${E(b.grupos.join(", "))}`}</small></td><td class="l"><small>${dBR(b.de)} a ${dBR(b.ate)}</small></td><td>${F(b.need)}</td><td>${F(b.est)}</td><td>${F(b.rec)}</td><td><b>${b.sacas?F(b.sacas):"✓ coberto"}</b></td><td class="l"><input data-rgnec-prod="${E(b.tipo)}" value="${E(b.prod)}" placeholder="ex.: Guabi Tilápia" style="min-width:130px"></td></tr>`).join("")}</tbody></table></div>
