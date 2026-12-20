@@ -27,7 +27,7 @@
 (()=>{const vistos=new Set();let box=null;function mostra(msg){msg=String(msg||"erro desconhecido").slice(0,600);if(vistos.has(msg)||vistos.size>8)return;vistos.add(msg);
   if(!box){box=document.createElement("div");box.id="gf-err";box.setAttribute("role","alert");document.body.appendChild(box)}
   const it=document.createElement("div");it.className="gf-err-it";it.innerHTML='<b>⚠️ Erro no app</b><code></code><span><button type="button" data-c>📋 Copiar</button><button type="button" data-x aria-label="Fechar">✕</button></span>';
-  it.querySelector("code").textContent=msg;const ver="ras-v456";
+  it.querySelector("code").textContent=msg;const ver="ras-v457";
   it.querySelector("[data-c]").onclick=e=>{const t="AuFish "+ver+" · aba "+(location.hash||"")+" · "+navigator.userAgent.slice(0,80)+"\n"+msg;const b=e.target,ok=()=>{b.textContent="✓ Copiado"},alt=()=>{try{const a=document.createElement("textarea");a.value=t;a.style.cssText="position:fixed;left:-9999px";document.body.appendChild(a);a.select();const r=document.execCommand("copy");a.remove();if(r)ok();else b.textContent="Selecione e copie o texto"}catch(_){b.textContent="Selecione e copie o texto"}};
   try{const p=navigator.clipboard&&navigator.clipboard.writeText(t);if(p&&p.then)p.then(ok,alt);else alt()}catch(_){alt()}};
   it.querySelector("[data-x]").onclick=()=>it.remove();box.appendChild(it)}
@@ -5428,16 +5428,17 @@ function nextChange(m,now){
 window.mercadoInsumos=function(){
   try{
     var itens={}, teve=false;
+    try{ var _gp=window.gfInsumoPedidoMercado&&gfInsumoPedidoMercado(); if(_gp&&_gp.itens){ for(var _gk in _gp.itens){ var _gq=Math.round(_gp.itens[_gk]||0); if(_gq>0){ itens[_gk]=_gq; teve=true; } } } }catch(e){}
     var fm=(typeof feedModels==="function"&&feedModels())||[];
     var _now=Date.now();
     function _faseTipo(pb){ return pb>=44?"Ração alevino 45% (saco 25kg)":pb>=38?"Ração 40% inicial (saco 25kg)":pb>=34?"Ração 36% crescimento (saco 25kg)":pb>=30?"Ração 32% engorda (saco 25kg)":"Ração 28% terminação (saco 25kg)"; }
     var _curPb=28; try{ var _bn={}; (fm||[]).forEach(function(m){ if(m&&m.ok&&m.harvest>_now){ try{ feedBetween(m,_now,Math.min(m.harvest,_now+7*86400000),_bn,"fim"); }catch(e){} } }); var _ks=Object.keys(_bn).map(function(k){return +_bn[k].pb||0;}); if(_ks.length) _curPb=Math.max.apply(null,_ks); }catch(e){}
     /* quantidade: mesma conta da Gestão de insumos — reposição de 30 dias (consumo/dia × 30 − estoque) */
     var _rr=null; try{ _rr=window.gfRacaoResumo&&gfRacaoResumo(); }catch(e){}
-    if(_rr && _rr.dia>0){
+    if(!teve && _rr && _rr.dia>0){
       var _kg30=Math.max(0, _rr.dia*30 - (+_rr.estoque||0));
       if(_kg30>0){ var _tp=_faseTipo(_curPb); itens[_tp]=(itens[_tp]||0)+Math.ceil(_kg30/25); teve=true; }
-    } else if(fm&&fm.length){
+    } else if(!teve && fm&&fm.length){
       var by={}; fm.forEach(function(m){ if(m&&m.ok&&m.harvest>_now){ try{ feedBetween(m,_now,Math.min(m.harvest,_now+30*86400000),by,"fim"); }catch(e){} } });
       Object.keys(by).forEach(function(k){ var kg=by[k].fim||0; if(kg>0){ var tp=_faseTipo(+by[k].pb||0); itens[tp]=(itens[tp]||0)+kg; } });
       Object.keys(itens).forEach(function(t){ itens[t]=Math.ceil(itens[t]/25); teve=true; });
@@ -11751,7 +11752,7 @@ if(hospedado){
       if(document.querySelector("input:focus,textarea:focus,select:focus"))avisoVersao(null);else location.reload()});
     window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{
       const up=()=>r.update().catch(()=>{});setInterval(up,15*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){up();confereVersao()}})}).catch(()=>{}));}
-  const APP_VERSAO="ras-v456";
+  const APP_VERSAO="ras-v457";
   function avisoVersao(nova){let b=document.getElementById("ver-aviso");if(!b){b=document.createElement("div");b.id="ver-aviso";b.className="ver-aviso";document.body.appendChild(b)}
     b.innerHTML=`<span>Há uma versão nova do app${nova?" ("+nova+")":""}.</span><button type="button" class="btn solid" id="ver-ok">Atualizar agora</button>`;
     b.querySelector("#ver-ok").addEventListener("click",()=>{b.querySelector("#ver-ok").textContent="Atualizando…";forcaAtualizar()})}
@@ -19518,6 +19519,7 @@ function sugestoes(){const R=simula(),D=porDestino(R),out=[],abD=k=>S.ped.filter
 
 /* rastreabilidade para a despesca: que lotes de ração alimentaram o grupo */
 window.gfRacaoTraceTxt=orig=>{try{const g=String(orig||"").split(" (")[0].split(" · ")[0].trim();const R=simula(),u=R.grupos[g];if(!u)return "";const L=Object.entries(u).sort((a,b)=>b[1]-a[1]).map(([id,kg])=>{const l=S.lotes.find(x=>x.id===id)||{};return `${l.lote||id} (${l.forn||"?"}, ${F(kg)} kg)`});return L.length?` · Ração consumida pelo grupo: ${L.join(", ")}`:""}catch(e){return ""}};
+window.gfInsumoPedidoMercado=function(){ try{var fT=function(pb){return pb>=44?"Ração alevino 45% (saco 25kg)":pb>=38?"Ração 40% inicial (saco 25kg)":pb>=34?"Ração 36% crescimento (saco 25kg)":pb>=30?"Ração 32% engorda (saco 25kg)":"Ração 28% terminação (saco 25kg)";};var ab=(S.ped||[]).filter(aberto); if(!ab.length) return null;var pp=ab[0], map={}, tot=0;itensDe(pp).forEach(function(it){ var pb=P(it.pb)||0, sc=Math.round(P(it.sacas)||0); if(sc>0){ var t=fT(pb); map[t]=(map[t]||0)+sc; tot+=sc; } });return tot>0?{itens:map, ped:pp.id}:null;}catch(e){ return null; } };
 window.gfRacaoResumo=()=>{try{const R=simula(),est=S.lotes.reduce((a,l)=>a+restHoje(l,R),0),dia=R.hojeKg;return {lotes:S.lotes.length,estoque:Math.round(est),dia:Math.round(dia*10)/10,dias:(()=>{const d=porDestino(R)[0].dias;return isFinite(d)?Math.round(d):null})(),pedidos:S.ped.filter(aberto).length,nfs:S.nfs.length,ressalvas:S.lotes.filter(l=>l.chk&&l.chk.st!=="aprovado").length,vencendo:S.lotes.filter(l=>restHoje(l,R)>0&&msD(l.val)-Date.now()<30*DAY).length}}catch(e){return null}};
 window.gfRacaoLotes=()=>S.lotes;window.gfRacaoPeds=()=>{recarrega();return S.ped};
 /* v300: a cotação vencedora vira o rascunho do pedido de ração */
