@@ -27,7 +27,7 @@
 (()=>{const vistos=new Set();let box=null;function mostra(msg){msg=String(msg||"erro desconhecido").slice(0,600);if(vistos.has(msg)||vistos.size>8)return;vistos.add(msg);
   if(!box){box=document.createElement("div");box.id="gf-err";box.setAttribute("role","alert");document.body.appendChild(box)}
   const it=document.createElement("div");it.className="gf-err-it";it.innerHTML='<b>⚠️ Erro no app</b><code></code><span><button type="button" data-c>📋 Copiar</button><button type="button" data-x aria-label="Fechar">✕</button></span>';
-  it.querySelector("code").textContent=msg;const ver="ras-v459";
+  it.querySelector("code").textContent=msg;const ver="ras-v460";
   it.querySelector("[data-c]").onclick=e=>{const t="AuFish "+ver+" · aba "+(location.hash||"")+" · "+navigator.userAgent.slice(0,80)+"\n"+msg;const b=e.target,ok=()=>{b.textContent="✓ Copiado"},alt=()=>{try{const a=document.createElement("textarea");a.value=t;a.style.cssText="position:fixed;left:-9999px";document.body.appendChild(a);a.select();const r=document.execCommand("copy");a.remove();if(r)ok();else b.textContent="Selecione e copie o texto"}catch(_){b.textContent="Selecione e copie o texto"}};
   try{const p=navigator.clipboard&&navigator.clipboard.writeText(t);if(p&&p.then)p.then(ok,alt);else alt()}catch(_){alt()}};
   it.querySelector("[data-x]").onclick=()=>it.remove();box.appendChild(it)}
@@ -1095,6 +1095,7 @@ body.has-bnav .imp-box{bottom:76px}
     <button type="button" class="tab" role="tab" id="tab-dash" aria-controls="view-dash" data-view="dash">Painel</button>
     <button type="button" class="tab" role="tab" id="tab-merc" aria-controls="view-merc" data-view="merc">Camada de mercado</button>
     <button type="button" class="tab" role="tab" id="tab-coletivo" aria-controls="view-coletivo" data-view="coletivo">Mercado Coletivo</button>
+    <button type="button" class="tab" role="tab" id="tab-funil" aria-controls="view-funil" data-view="funil">🎯 Funil de leads</button>
     <button type="button" class="tab" role="tab" id="tab-benef" aria-controls="view-benef" data-view="benef">Beneficiamento do pescado</button>
     <button type="button" class="tab" role="tab" id="tab-fin" aria-controls="view-fin" data-view="fin">Financeiro</button>
     <button type="button" class="tab" role="tab" id="tab-proj" aria-controls="view-proj" data-view="proj">Projetos</button>
@@ -1115,6 +1116,7 @@ body.has-bnav .imp-box{bottom:76px}
   <div class="dash" id="view-merc" role="tabpanel" aria-labelledby="tab-merc" hidden></div>
 <style>/* Mercado: aba embutida normal, conteudo responsivo na propria pagina */</style>
   <div class="dash" id="view-coletivo" role="tabpanel" aria-labelledby="tab-coletivo" hidden><iframe id="coletivo-frame" title="Mercado Coletivo: compras em grupo" loading="lazy" allow="geolocation" data-src="mercado/" style="display:block;width:100%;min-height:86vh;border:0;border-radius:0;background:var(--bg)"></iframe></div>
+  <div class="dash" id="view-funil" role="tabpanel" aria-labelledby="tab-funil" hidden><div id="funil-root"></div></div>
   <div class="dash" id="view-benef" role="tabpanel" aria-labelledby="tab-benef" hidden></div>
   <div class="dash" id="view-fin" role="tabpanel" aria-labelledby="tab-fin" hidden></div>
   <div class="dash" id="view-gest" role="tabpanel" aria-labelledby="tab-gest" hidden></div>
@@ -5282,6 +5284,7 @@ function setView(v){
   document.getElementById("view-proj").hidden=v!=="proj";
   document.getElementById("view-users").hidden=v!=="users";
   {const _vc=document.getElementById("view-coletivo");if(_vc)_vc.hidden=v!=="coletivo";}
+  {const _vf=document.getElementById("view-funil");if(_vf)_vf.hidden=v!=="funil";}
   if(v==="coletivo"){const _cf=document.getElementById("coletivo-frame");if(_cf&&!_cf.getAttribute("src")&&_cf.dataset.src){_cf.setAttribute("src",_cf.dataset.src)}}
   const _sv=(window.__svSeq=(window.__svSeq||0)+1);
   const _draw=()=>{if(_sv!==window.__svSeq)return;try{
@@ -5298,6 +5301,7 @@ function setView(v){
     else if(v==="dados"&&window.drawDados)drawDados();
     else if(v==="proj"&&window.drawProj)drawProj();
     else if(v==="users"&&window.drawUsers)drawUsers();
+    else if(v==="funil"&&window.drawFunil)drawFunil();
   }catch(e){}};
   requestAnimationFrame(_draw);
 }
@@ -11754,7 +11758,7 @@ if(hospedado){
       if(document.querySelector("input:focus,textarea:focus,select:focus"))avisoVersao(null);else location.reload()});
     window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{
       const up=()=>r.update().catch(()=>{});setInterval(up,15*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){up();confereVersao()}})}).catch(()=>{}));}
-  const APP_VERSAO="ras-v459";
+  const APP_VERSAO="ras-v460";
   function avisoVersao(nova){let b=document.getElementById("ver-aviso");if(!b){b=document.createElement("div");b.id="ver-aviso";b.className="ver-aviso";document.body.appendChild(b)}
     b.innerHTML=`<span>Há uma versão nova do app${nova?" ("+nova+")":""}.</span><button type="button" class="btn solid" id="ver-ok">Atualizar agora</button>`;
     b.querySelector("#ver-ok").addEventListener("click",()=>{b.querySelector("#ver-ok").textContent="Atualizando…";forcaAtualizar()})}
@@ -23587,4 +23591,161 @@ window.gfDimensiona={dados:()=>S,calc};
   }
   setInterval(passo,1000);
 })();
+</script>
+
+<style id="funil-css">
+#view-funil{padding:12px 14px}
+.fnl-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.fnl-head h2{margin:0;font-size:20px}
+.fnl-actions{display:flex;gap:8px}
+.fnl-err{background:#fef2f2;color:#991b1b;border:1px solid #fecaca;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:13px}
+.fnl-grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.fnl-grid{grid-template-columns:300px 1fr;align-items:start}}
+.fnl-funil{background:#fff;border:1px solid var(--line,#e5e7eb);border-radius:12px;padding:12px}
+.fnl-funil h3{margin:0 0 10px;font-size:15px}
+.fnl-brow{display:flex;align-items:center;gap:8px;margin:6px 0}
+.fnl-blab{flex:0 0 92px;font-size:12px}
+.fnl-bbar{flex:1;height:16px;background:#f1f5f9;border-radius:8px;overflow:hidden}
+.fnl-bbar span{display:block;height:100%;border-radius:8px;min-width:3px}
+.fnl-bval{flex:0 0 56px;text-align:right;font-size:12px}
+.fnl-tot{margin-top:10px;padding-top:8px;border-top:1px solid var(--line,#e5e7eb);font-size:13px}
+.fnl-filtros{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.fnl-fchip{border:1px solid var(--line,#e5e7eb);background:#fff;border-radius:999px;padding:5px 11px;font-size:12px;cursor:pointer}
+.fnl-fchip.on{background:var(--brand,#15803d);color:#fff;border-color:var(--brand,#15803d)}
+.fnl-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.fnl-card{border:1px solid var(--line,#e5e7eb);border-radius:12px;padding:11px;background:#fff;cursor:pointer}
+.fnl-ch{display:flex;justify-content:space-between;align-items:flex-start;gap:6px}
+.fnl-ch b{font-size:14px}
+.fnl-x{border:0;background:transparent;color:#999;cursor:pointer;font-size:14px;line-height:1;padding:2px 4px}
+.fnl-meta{font-size:12px;color:var(--muted,#64748b);margin-top:2px}
+.fnl-chips{margin-top:6px;display:flex;flex-wrap:wrap;gap:4px}
+.fnl-chip{font-size:11px;border-radius:999px;padding:2px 8px;font-weight:600}
+.fnl-ct,.fnl-prox,.fnl-obs{font-size:12px;margin-top:5px}
+.fnl-obs{color:var(--muted,#64748b)}
+.fnl-ovbg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9000}
+.fnl-ov{position:fixed;z-index:9001;left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,94vw);max-height:90vh;overflow:auto;background:#fff;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.fnl-ovh{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line,#e5e7eb)}
+.fnl-ovbody{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.fnl-f{display:flex;flex-direction:column;gap:4px;font-size:12px}
+.fnl-f>span{color:var(--muted,#64748b)}
+.fnl-f input,.fnl-f select,.fnl-f textarea{border:1px solid var(--line,#e5e7eb);border-radius:9px;padding:9px 10px;font:inherit;font-size:14px;background:#fff}
+.fnl-f textarea{min-height:60px;resize:vertical}
+.fnl-row2{display:grid;grid-template-columns:1fr 90px;gap:8px}
+.fnl-ovft{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid var(--line,#e5e7eb)}
+.fnl-toastbox{display:none;position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:9px 16px;border-radius:999px;font-size:13px;z-index:9100}
+</style>
+
+<script>
+window.GF_FUNIL=(function(){
+  var ETAPAS=["Prospecção","Consciência","Consideração","Ativação","1ª compra","Recompra"];
+  var CORES={"Prospecção":"#64748b","Consciência":"#3b82f6","Consideração":"#8b5cf6","Ativação":"#14b8a6","1ª compra":"#16a34a","Recompra":"#f59e0b"};
+  var PRIOS=["Alta","Média","Baixa"];
+  var PRIOC={"Alta":"#dc2626","Média":"#d97706","Baixa":"#6b7280"};
+  var TIPOS=["Propriedade","Loja de insumos","Cooperativa","Associação","Outro"];
+  var S={leads:[],carregado:false,carregando:false,erro:"",filtro:"",edit:null,ov:false};
+  function cfg(){return window.RAS_CONFIG||{};}
+  function base(){return (cfg().supabaseUrl||"").replace(/\/$/,"");}
+  function hdr(extra){var k=cfg().supabaseAnonKey||"";var h={apikey:k,Authorization:"Bearer "+k};if(extra)for(var x in extra)h[x]=extra[x];return h;}
+  function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"})[c];});}
+  function E(id){return document.getElementById(id);}
+  function P(v){var n=parseFloat(String(v==null?"":v).replace(",","."));return isFinite(n)?n:null;}
+  function toast(t){var d=E("funil-toast");if(d){d.textContent=t;d.style.display="block";clearTimeout(d._t);d._t=setTimeout(function(){d.style.display="none";},2800);}}
+  async function carregar(force){
+    if(!base()||!cfg().supabaseAnonKey){S.erro="Configure a nuvem (Supabase) no config.js.";S.carregado=true;render();return;}
+    if(S.carregando)return;S.carregando=true;render();
+    try{
+      var r=await fetch(base()+"/rest/v1/leads?select=*&order=em.desc.nullslast&limit=3000",{headers:hdr()});
+      if(r.status===404||r.status===400){S.erro="A tabela 'leads' ainda não existe no Supabase — rode o SQL de sql/leads.sql.";S.leads=[];}
+      else{var d=await r.json();if(Array.isArray(d)){S.leads=d;S.erro="";}else{S.erro=(d&&d.message)||"Não consegui carregar os leads.";}}
+    }catch(e){S.erro="Sem internet ou erro ao carregar.";}
+    S.carregando=false;S.carregado=true;render();
+  }
+  async function salvar(lead){
+    try{
+      var url,method,body;
+      if(lead.id){method="PATCH";url=base()+"/rest/v1/leads?id=eq."+encodeURIComponent(lead.id);var l2=Object.assign({},lead);delete l2.id;l2.updated_at=new Date().toISOString();body=JSON.stringify(l2);}
+      else{method="POST";url=base()+"/rest/v1/leads";var l3=Object.assign({},lead);l3.em=Date.now();body=JSON.stringify(l3);}
+      var r=await fetch(url,{method:method,headers:hdr({"Content-Type":"application/json",Prefer:"return=representation"}),body:body});
+      if(!r.ok){var t=await r.text();toast("Erro ao salvar: "+t.slice(0,90));return false;}
+      toast("✓ Salvo");await carregar(true);return true;
+    }catch(e){toast("Erro ao salvar (sem internet?)");return false;}
+  }
+  async function apagar(id){
+    try{var r=await fetch(base()+"/rest/v1/leads?id=eq."+encodeURIComponent(id),{method:"DELETE",headers:hdr()});if(!r.ok){toast("Erro ao excluir");return;}toast("Lead excluído");await carregar(true);}catch(e){toast("Erro ao excluir");}
+  }
+  function conta(etapa){return S.leads.filter(function(l){return (l.etapa||"Prospecção")===etapa;}).length;}
+  function funilHTML(){
+    var topo=Math.max(1,conta(ETAPAS[0]));
+    var max=Math.max(1,Math.max.apply(null,ETAPAS.map(conta)));
+    var rows=ETAPAS.map(function(et){var n=conta(et);var pct=Math.round(n/topo*100);var w=Math.round(n/max*100);return '<div class="fnl-brow"><div class="fnl-blab">'+esc(et)+'</div><div class="fnl-bbar"><span style="width:'+w+'%;background:'+CORES[et]+'"></span></div><div class="fnl-bval"><b>'+n+'</b> <small>'+pct+'%</small></div></div>';}).join("");
+    return '<div class="fnl-funil"><h3>Funil</h3>'+rows+'<div class="fnl-tot">Total de leads: <b>'+S.leads.length+'</b></div></div>';
+  }
+  function leadCard(l){
+    var et=l.etapa||"Prospecção";
+    var loc=[l.municipio,l.uf].filter(Boolean).join(" · ");
+    var prox=l.proximo_passo?('<div class="fnl-prox">→ '+esc(l.proximo_passo)+(l.data_prox?(' <small>('+esc(l.data_prox)+')</small>'):'')+'</div>'):'';
+    var chips='<span class="fnl-chip" style="background:'+CORES[et]+'22;color:'+CORES[et]+'">'+esc(et)+'</span>';
+    if(l.prioridade)chips+=' <span class="fnl-chip" style="color:'+(PRIOC[l.prioridade]||"#555")+'">'+esc(l.prioridade)+'</span>';
+    if(l.cliente_aufish)chips+=' <span class="fnl-chip" style="color:#16a34a">✓ cliente</span>';
+    var contato=l.contato?('<div class="fnl-ct">📞 '+esc(l.contato)+'</div>'):'';
+    return '<div class="fnl-card" data-fnl="edit" data-id="'+esc(l.id)+'"><div class="fnl-ch"><b>'+esc(l.nome||"(sem nome)")+'</b><button type="button" class="fnl-x" data-fnl="del" data-id="'+esc(l.id)+'" title="Excluir">✕</button></div><div class="fnl-meta">'+(l.tipo?esc(l.tipo):"")+(loc?(' · '+esc(loc)):"")+'</div><div class="fnl-chips">'+chips+'</div>'+contato+prox+(l.obs?('<div class="fnl-obs">'+esc(l.obs)+'</div>'):"")+'</div>';
+  }
+  function render(){
+    var root=E("funil-root");if(!root)return;
+    if(!S.carregado&&S.carregando){root.innerHTML='<p class="muted" style="padding:16px">Carregando leads…</p>';return;}
+    var head='<div class="fnl-head"><h2>🎯 Funil de leads</h2><div class="fnl-actions"><button type="button" class="btn" data-fnl="reload">↻ Atualizar</button><button type="button" class="btn solid" data-fnl="novo">+ Novo lead</button></div></div>';
+    var err=S.erro?'<div class="fnl-err">'+esc(S.erro)+'</div>':"";
+    var filtros='<div class="fnl-filtros"><button type="button" class="fnl-fchip'+(!S.filtro?' on':'')+'" data-fnl="filtro" data-et="">Todos ('+S.leads.length+')</button>'+ETAPAS.map(function(et){return '<button type="button" class="fnl-fchip'+(S.filtro===et?' on':'')+'" data-fnl="filtro" data-et="'+esc(et)+'">'+esc(et)+' ('+conta(et)+')</button>';}).join("")+'</div>';
+    var lista=S.leads.filter(function(l){return !S.filtro||(l.etapa||"Prospecção")===S.filtro;});
+    var cards=lista.length?lista.map(leadCard).join(""):'<p class="muted" style="padding:12px">Nenhum lead'+(S.filtro?' nesta etapa':' ainda. Clique em "+ Novo lead".')+'</p>';
+    root.innerHTML=head+err+'<div class="fnl-grid"><div class="fnl-col-funil">'+funilHTML()+'</div><div class="fnl-col-lista">'+filtros+'<div class="fnl-cards">'+cards+'</div></div></div><div id="funil-toast" class="fnl-toastbox"></div>'+(S.ov?formHTML():"");
+  }
+  function formHTML(){
+    var l=S.edit||{};
+    function inp(k,label,val,ph){return '<label class="fnl-f"><span>'+label+'</span><input data-fk="'+k+'" value="'+esc(val==null?"":val)+'" placeholder="'+esc(ph||"")+'"></label>';}
+    function sel(k,label,opts,val){return '<label class="fnl-f"><span>'+label+'</span><select data-fk="'+k+'">'+opts.map(function(o){return '<option'+(String(val||"")===o?" selected":"")+'>'+esc(o)+'</option>';}).join("")+'</select></label>';}
+    var tpOpts=[""].concat(TIPOS),prOpts=[""].concat(PRIOS);
+    return '<div class="fnl-ovbg" data-fnl="fechar"></div><div class="fnl-ov"><div class="fnl-ovh"><b>'+(l.id?"Editar lead":"Novo lead")+'</b><button type="button" class="fnl-x" data-fnl="fechar">✕</button></div><div class="fnl-ovbody">'+
+      inp("nome","Nome / identificação",l.nome,"Ex.: Produtor João / Loja X")+
+      sel("tipo","Tipo",tpOpts,l.tipo)+
+      '<div class="fnl-row2">'+inp("municipio","Município",l.municipio)+inp("uf","UF",l.uf)+'</div>'+
+      sel("etapa","Etapa do funil",ETAPAS,l.etapa||"Prospecção")+
+      sel("prioridade","Prioridade",prOpts,l.prioridade)+
+      inp("contato","Contato (telefone/WhatsApp)",l.contato)+
+      inp("proximo_passo","Próximo passo",l.proximo_passo)+
+      inp("data_prox","Data do próximo passo",l.data_prox,"AAAA-MM-DD")+
+      inp("cluster","Cluster / região",l.cluster)+
+      inp("volume_sacos","Volume potencial (sacos/mês)",l.volume_sacos)+
+      '<label class="fnl-f"><span>Já é cliente AuFish?</span><select data-fk="cliente_aufish"><option value="false"'+(l.cliente_aufish?"":" selected")+'>Não</option><option value="true"'+(l.cliente_aufish?" selected":"")+'>Sim</option></select></label>'+
+      '<label class="fnl-f"><span>Observações</span><textarea data-fk="obs">'+esc(l.obs||"")+'</textarea></label>'+
+      '</div><div class="fnl-ovft">'+(l.id?'<button type="button" class="btn" data-fnl="del" data-id="'+esc(l.id)+'">Excluir</button>':'<span></span>')+'<button type="button" class="btn solid" data-fnl="salvar">Salvar</button></div></div>';
+  }
+  function coletarForm(){
+    var o=S.edit&&S.edit.id?{id:S.edit.id}:{};
+    document.querySelectorAll("#funil-root [data-fk]").forEach(function(el){var k=el.dataset.fk,v=el.value;
+      if(k==="cliente_aufish")o[k]=(v==="true");
+      else if(k==="volume_sacos")o[k]=P(v);
+      else o[k]=(v===""?null:v);});
+    if(!o.etapa)o.etapa="Prospecção";
+    return o;
+  }
+  function abrir(lead){S.edit=lead?Object.assign({},lead):{etapa:"Prospecção"};S.ov=true;render();}
+  function fechar(){S.ov=false;S.edit=null;render();}
+  document.addEventListener("click",function(e){
+    var t=e.target.closest&&e.target.closest("[data-fnl]");if(!t)return;if(!E("funil-root"))return;
+    var vw=E("view-funil");if(!vw||vw.hidden)return;
+    var k=t.dataset.fnl;
+    if(k==="reload")carregar(true);
+    else if(k==="novo")abrir(null);
+    else if(k==="filtro"){S.filtro=t.dataset.et||"";render();}
+    else if(k==="edit"){if(e.target.closest("[data-fnl=del]"))return;var l=S.leads.filter(function(x){return String(x.id)===t.dataset.id;})[0];if(l)abrir(l);}
+    else if(k==="fechar")fechar();
+    else if(k==="salvar"){var o=coletarForm();salvar(o).then(function(ok){if(ok)fechar();});}
+    else if(k==="del"){var id=t.dataset.id;if(id&&confirm("Excluir este lead?")){apagar(id);fechar();}}
+  });
+  window.drawFunil=function(){if(!S.carregado&&!S.carregando)carregar();else render();};
+  window.gfFunilAddEmpresa=async function(emp){try{var lead={nome:emp.nome||emp.razao_social||"(empresa)",tipo:(emp.ramo==="racao"||emp.ramo==="agro")?"Loja de insumos":"Propriedade",municipio:emp.municipio||null,uf:emp.uf||null,etapa:"Prospecção",contato:emp.telefone||null,lat:emp.lat,lon:emp.lon,empresa_osm_id:emp.osm_id||null,fonte:"empresa",obs:emp.cnpj?("CNPJ "+emp.cnpj):null};return await salvar(lead);}catch(e){return false;}};
+  return {carregar:carregar,salvar:salvar};
+})();
+
 </script>
