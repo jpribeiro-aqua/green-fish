@@ -27,7 +27,7 @@
 (()=>{const vistos=new Set();let box=null;function mostra(msg){msg=String(msg||"erro desconhecido").slice(0,600);if(vistos.has(msg)||vistos.size>8)return;vistos.add(msg);
   if(!box){box=document.createElement("div");box.id="gf-err";box.setAttribute("role","alert");document.body.appendChild(box)}
   const it=document.createElement("div");it.className="gf-err-it";it.innerHTML='<b>⚠️ Erro no app</b><code></code><span><button type="button" data-c>📋 Copiar</button><button type="button" data-x aria-label="Fechar">✕</button></span>';
-  it.querySelector("code").textContent=msg;const ver="ras-v458";
+  it.querySelector("code").textContent=msg;const ver="ras-v459";
   it.querySelector("[data-c]").onclick=e=>{const t="AuFish "+ver+" · aba "+(location.hash||"")+" · "+navigator.userAgent.slice(0,80)+"\n"+msg;const b=e.target,ok=()=>{b.textContent="✓ Copiado"},alt=()=>{try{const a=document.createElement("textarea");a.value=t;a.style.cssText="position:fixed;left:-9999px";document.body.appendChild(a);a.select();const r=document.execCommand("copy");a.remove();if(r)ok();else b.textContent="Selecione e copie o texto"}catch(_){b.textContent="Selecione e copie o texto"}};
   try{const p=navigator.clipboard&&navigator.clipboard.writeText(t);if(p&&p.then)p.then(ok,alt);else alt()}catch(_){alt()}};
   it.querySelector("[data-x]").onclick=()=>it.remove();box.appendChild(it)}
@@ -5429,6 +5429,8 @@ window.mercadoInsumos=function(){
   try{
     var itens={}, teve=false;
     try{ var _gp=window.gfInsumoPedidoMercado&&gfInsumoPedidoMercado(); if(_gp&&_gp.itens){ for(var _gk in _gp.itens){ var _gq=Math.round(_gp.itens[_gk]||0); if(_gq>0){ itens[_gk]=_gq; teve=true; } } } }catch(e){}
+    /* planejador da Gestao de insumos (respeita o toggle Estoque: Descontar/Ignorar) */
+    try{ if(!teve && window.gfRacaoNecessidade){ var _nec=gfRacaoNecessidade(); var _fN=function(pb){return pb>=44?"Ração alevino 45% (saco 25kg)":pb>=38?"Ração 40% inicial (saco 25kg)":pb>=34?"Ração 36% crescimento (saco 25kg)":pb>=30?"Ração 32% engorda (saco 25kg)":"Ração 28% terminação (saco 25kg)";}; if(_nec&&_nec.linhas){ _nec.linhas.forEach(function(b){ var sc=Math.round(b.sacas||0); if(sc>0){ var _t=_fN(+b.pb||0); itens[_t]=(itens[_t]||0)+sc; teve=true; } }); } } }catch(e){}
     var fm=(typeof feedModels==="function"&&feedModels())||[];
     var _now=Date.now();
     function _faseTipo(pb){ return pb>=44?"Ração alevino 45% (saco 25kg)":pb>=38?"Ração 40% inicial (saco 25kg)":pb>=34?"Ração 36% crescimento (saco 25kg)":pb>=30?"Ração 32% engorda (saco 25kg)":"Ração 28% terminação (saco 25kg)"; }
@@ -11752,7 +11754,7 @@ if(hospedado){
       if(document.querySelector("input:focus,textarea:focus,select:focus"))avisoVersao(null);else location.reload()});
     window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{
       const up=()=>r.update().catch(()=>{});setInterval(up,15*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){up();confereVersao()}})}).catch(()=>{}));}
-  const APP_VERSAO="ras-v458";
+  const APP_VERSAO="ras-v459";
   function avisoVersao(nova){let b=document.getElementById("ver-aviso");if(!b){b=document.createElement("div");b.id="ver-aviso";b.className="ver-aviso";document.body.appendChild(b)}
     b.innerHTML=`<span>Há uma versão nova do app${nova?" ("+nova+")":""}.</span><button type="button" class="btn solid" id="ver-ok">Atualizar agora</button>`;
     b.querySelector("#ver-ok").addEventListener("click",()=>{b.querySelector("#ver-ok").textContent="Atualizando…";forcaAtualizar()})}
